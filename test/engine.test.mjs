@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fixtures from "./v1.json" with { type: "json" };
+test("v1 retains the original features and colors", () => {
+  for (const expected of fixtures) {
+    const { version, style, seed } = expected;
+    assert.deepEqual(resolve({ version, style, seed }), expected);
+    assert.deepEqual(parse(JSON.stringify(expected)), expected);
+  }
+});
+import {
+  generateAvatar as svg,
+  resolve,
+  serialize,
+  parse,
+  batch,
+  catalog,
+  parts,
+  metadata,
+} from "../dist/index.js";
+import { DOMParser } from "@xmldom/xmldom";
+import sharp from "sharp";
+import { server } from "../server.mjs";
+import { once } from "node:events";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { Avatar } from "../dist/react.js";
+test("every selectable primary variant has a distinct rendering in a neutral portrait", async () => {
+  const duplicates = [];
+  for (const part of parts) {
+    const rendered = new Map();
+    for (const value of catalog[part]) {
+      const config = {
+        seed: "proof",
+        size: 192,
+        features: {
+          face: "oval",
+          hair: "bald",
+          beard: "none",
+          eyes: "open",
+          mouth: "grin",
+          glasses: "none",
+          hat: "none",
+          extra: "none",
+          shirt: "tank",
+          marks: "none",
+          background: "solid",
+          pattern: "none",
+          foreground: "none",
+          [part]: value,
+        },
+      };
+      const bytes = await sharp(Buffer.from(svg(config)))
+        .png()
+        .toBuffer();
+      const key = bytes.toString("base64");
+      if (rendered.has(key)) duplicates.push([part, value, rendered.get(key)]);
+      rendered.set(key, value);
+    }
+  }
+  assert.deepEqual(duplicates, []);
+});
+test("10,000 seeded portraits, stable choices, valid XML, resolvable local references", () => {
+  const parser = new DOMParser({ onError: (level, msg) => assert.fail(msg) });
+  for (let i = 0; i < 10000; i++) {
+    const o = { seed: "portrait" + i, style: ["pop", "ink", "dots"][i % 3] };
+    const x = svg(o);
+    assert.equal(x, svg(parse(serialize(o))));
+    assert.doesNotMatch(x, /undefined|NaN|Infinity/);
+    assert.equal(
+      parser.parseFromString(x, "image/svg+xml").documentElement.nodeName,
+      "svg",
+    );
+    for (const [, id] of x.matchAll(/url\(#([^)]+)\)/g))
+      assert(x.includes('id="' + id + '"'));
+  }
+});
+test("every component is selectable and renders at a fixed size", async () => {
+  for (const { part, id } of metadata) {
+    const o = {
+      seed: "catalog",
+      features: {
+        eyes: "open",
+        mouth: "grin",
+        hat: "none",
+        extra: "none",
+        background: "solid",
+        [part]: id,
+      },
+    };
+    assert.equal(resolve(o).features[part], id);
+    assert.equal(
+      (
+        await sharp(Buffer.from(svg({ ...o, size: 64 })))
+          .png()
+          .toBuffer({ resolveWithObject: true })
+      ).info.width,
+      64,
+    );
+  }
+  assert.equal(batch("abc", 100).length, 100);
+  for (const part of parts)
+    assert.equal(new Set(catalog[part]).size, catalog[part].length);
+});
+test("clothing choices and colors vary independently", () => {
+  const pairs = new Set();
+  for (let i = 0; i < 10000; i++) {
+    const c = resolve({ seed: String(i) });
+    pairs.add(c.features.shirt + "/" + c.colors.shirt);
+  }
+  assert.equal(pairs.size, catalog.shirt.length * 10);
+});
+test("visible combinations in a bounded subset", async () => {
+  const visible = new Set();
+  for (const face of catalog.face)
+    for (const hair of catalog.hair)
+      for (const eyes of ["open", "happy"]) {
+        const pixels = await sharp(
+          Buffer.from(
+            svg({
+              size: 48,
+              seed: "abc",
+              features: {
+                hat: "none",
+                extra: "none",
+                glasses: "none",
+                hair,
+                face,
+                eyes,
+              },
+            }),
+          ),
+        )
+          .png()
+          .toBuffer();
+        visible.add(pixels.toString("base64"));
+      }
+  console.log(
+    "Distinct 48px portraits from 1632 face, hair and eye combinations:",
+    visible.size,
+  );
+  assert(visible.size >= 1500);
+});
+test("compatibility, IDs and repeatability", async () => {
+  const c = resolve({
+    features: { hat: "headphones", extra: "headphones" },
+    background: "transparent",
+  });
+  assert.equal(c.features.extra, "none");
+  assert.equal(c.features.pattern, "none");
+  assert.equal(
+    (
+      await sharp(Buffer.from(svg(c)))
+        .raw()
+        .toBuffer()
+    )[3],
+    0,
+  );
+  assert.equal(
+    resolve({ seed: "Pepper", features: { hair: "bob" } }).features.eyes,
+    resolve({ seed: "Pepper" }).features.eyes,
+  );
+  const patched = svg({
+    features: { eyes: "open", marks: "patch" },
+    animated: true,
+  });
+  assert.match(patched, /id="av-eye-1"/);
+  assert.doesNotMatch(patched, /id="av-eye1"/);
+  assert.throws(() => svg({ id: 'invalid"' }));
+  assert.throws(() => svg({ features: { nose: "unlisted" } }));
+  assert.throws(() => svg({ size: 9999 }));
+  const tree = renderToString(
+    createElement("div", null, createElement(Avatar), createElement(Avatar)),
+  );
+  const ids = [...tree.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  assert(ids.length > 1);
+  assert.equal(ids.length, new Set(ids).size);
+});
+test("HTTP SVG, PNG and invalid parameters", async () => {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const call = (path) =>
+      fetch(
+        "http://127.0.0.1:" + server.address().port + "/api/avatar." + path,
+      );
+    const expected = svg({ seed: "k", features: { hair: "bob" }, size: 100 });
+    assert.equal(
+      await (await call("svg?size=100&hair=bob&seed=k")).text(),
+      expected,
+    );
+    for (const style of ["pop", "ink", "dots"]) {
+      const solid = resolve({ seed: "7", style, background: "abcdef" });
+      assert.equal(solid.features.pattern, "none");
+      const image = svg(solid);
+      assert.match(image, /fill="#abcdef"/);
+      assert.equal(
+        await (
+          await call("svg?seed=7&background=abcdef&style=" + style)
+        ).text(),
+        image,
+      );
+    }
+    for (const [seed, part, choice] of [
+      ["0", "pattern", "dots"],
+      ["19", "extra", "headphones"],
+      ["56", "extra", "headphones"],
+    ]) {
+      const config = resolve({ seed, features: { [part]: choice } });
+      assert.equal(config.features[part], choice);
+      if (choice === "headphones") assert.equal(config.features.hat, "none");
+      assert.equal(
+        await (
+          await call("svg?seed=" + seed + "&" + part + "=" + choice)
+        ).text(),
+        svg(config),
+      );
+    }
+    const png = await call("png?size=100&hair=bob&seed=k");
+    assert.equal(png.headers.get("content-type"), "image/png");
+    assert.deepEqual(
+      Buffer.from(await png.arrayBuffer()),
+      await sharp(Buffer.from(expected)).png().toBuffer(),
+    );
+    for (const q of [
+      "size=9000",
+      "color.hair=red",
+      "version=2",
+      "eyes=invalid",
+      "config=abc",
+    ])
+      assert.equal((await call("svg?" + q)).status, 400);
+  } finally {
+    server.close();
+  }
+});

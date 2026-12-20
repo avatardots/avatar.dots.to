@@ -1,0 +1,80 @@
+# dots.to • Avatar studio
+
+Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
+
+![Eighteen portraits from the renderer in three rows of Pop, Ink and Dots](public/social.png)
+
+**Pop** uses warm colors and expressive eyes. **Ink** pares the portraits down to linework and solid silhouettes with small color accents. **Dots** uses rounded square faces and simple dot eyes. These treatments share a component catalog. Ink keeps the drawing colors fixed and allows background and iris colors. Dots simplifies the eyes and uses a fixed nose and pupils. Switch to Pop to reveal those selections.
+
+## Run locally
+
+Use Node.js 24 and npm. From the repository root, run the following.
+
+    npm ci
+    npm run dev
+
+Open the URL Vite prints. Enter a seed and press Enter, browse the tabs, click a thumbnail or use the dice to change one feature. The lock protects the selected category on Shuffle. A color lock also keeps its color. Manual edits, loading a gallery portrait and resetting can replace locked choices. The sliders control moves the facial features vertically. Use the link icon to copy a snapshot of the current identity. The URL fragment contains the configuration including the seed, so use a nonpersonal identifier. Animation and locks are local editor preferences.
+
+The gallery can export its current 16 portraits together as a ZIP. Download a standalone SVG, a static PNG or a JSON configuration. To reproduce a hand-edited portrait, use the saved configuration, since a seed alone only identifies the starting portrait.
+
+## TypeScript
+
+Build with `npm run build`. Run `npm pack` locally and install the resulting tarball into your application with npm. No registry release is required. The core library needs no browser or native renderer.
+
+    import { generateAvatar, resolve, serialize, parse, batch, catalog } from 'avatar-dots-to'
+
+    const portrait = resolve({
+      seed: 'cobalt',
+      style: 'pop',
+      shape: 'rounded',
+      features: { hair: 'bob', glasses: 'round', expression: 'happy' },
+      colors: { shirt: '176354' }
+    })
+    const svg = generateAvatar({ ...portrait, size: 256, id: 'member7' })
+    const saved = serialize(portrait)
+    const restored = parse(saved)
+    const team = batch('team', 12, { style: 'ink' })
+
+Use a unique `id` beginning with a letter for each inline instance in one document. Standalone files may use the default. React 18+ consumers can import `Avatar` from `avatar-dots-to/react` and render `<Avatar seed="cobalt" size={80} animated />`. The wrapper derives an instance ID with useId. The core returns a string. Catch TypeError for invalid sizes, colors, styles or component IDs.
+
+- `catalog` lists the IDs by category. `metadata` lists drawing anchors, layers and dependencies. Use `features` to replace individual choices. Expressions include happy, surprised, relaxed, curious and wink. Explicit features take precedence.
+- `palettes` exposes color roles. Supply six hex digits with an optional leading hash. Use `background: 'transparent'` or a solid hex color to override a generated backdrop. Select background artwork under `features.background`.
+- Supported shapes are square, circle and rounded. Sizes range from 16 to 2048 pixels. The vertical offset is an integer from −5 to 5. Animation defaults to off in the library and follows reduced motion when enabled.
+- Version 1 hashes each category separately and selects from ordered pools. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Serialized version 1 records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
+- Hidden features keep their selections where possible. Closed eyes conceal pupils, closed mouths conceal teeth, hats adapt the hairline, and transparent backgrounds disable patterns. An explicit pattern replaces a generated transparent backdrop with a solid base. An explicit headphone accessory takes precedence over generated headwear. If both conflicting parts are explicit, transparency or headwear wins. Distinct configurations can look identical. No total count is inferred by multiplying the catalog sizes.
+
+## HTTP images
+
+For the production build, run `npm run build` then `npm start`. The Node server defaults to 127.0.0.1 on port 3000. Configure HOST and PORT for your environment. It serves the compiled site and both endpoints. Install the complete locked dependency set on the server for Sharp support. The library tarball excludes server dependencies. A static file host alone cannot serve dynamic requests.
+
+    /api/avatar.svg?seed=cobalt&style=ink&size=128&animated=true
+    /api/avatar.png?seed=cobalt&size=512&hair=bob&glasses=round&color.shirt=176354
+    /api/avatar.svg?seed=plum&shape=circle&background=transparent
+
+Use seed, style, shape, version, offset, size, animated, expression, component keys or color.ROLE. Use config with URL-encoded serialized JSON for a complete edited portrait. The background parameter takes a color or transparent. For a particular background design use config. PNG is static. Malformed options return 400, unknown API routes return 404, and successful images are publicly cacheable for one day. Keep private data out of URLs. For a public deployment configure traffic limits and disable query logging at the hosting layer. The intended domain is avatar.dots.to.
+
+## Contributing artwork
+
+The 240 × 240 coordinate system centers the face at (120, 121). Head width and height control the hairline, ears, jaw and eye spacing. Eyes sit on the shared eye line, eyebrows follow their eyes, and the mouth and nose use the vertical offset. The renderer draws background, back hair, neck, clothing, ears, face, facial details, front hair, frames, headwear and foreground. Masks confine pupils and teeth. Review both sides of each overlap.
+
+1. Choose a stable lowercase ID and add it to a new version of the relevant pool in src/catalog.ts. Document anchors and dependencies.
+2. Draw the paths in src/index.ts in the matching order. Use the existing drawing helpers, palette roles and scoped definitions. Update editor thumbnails and compatibility behavior if needed.
+3. Render a fixed seed with and without the new part. Check small and large sizes, related components and the three treatments. Include the examples and test evidence in your pull request.
+
+## Checks and visual evidence
+
+    npm run format
+    npm run lint
+    npm test
+    npx playwright install chromium
+    npm run visual
+    npm run sheets
+    node test/showcase.mjs
+
+On macOS the browser suite uses installed Chrome. Elsewhere install Playwright Chromium. The engine suite validates 10,000 seeded portraits, exercises each catalog entry, compares a bounded set of raster outputs and checks the API and React wrapper. Browser checks cover editing, sharing, exports and responsive layouts. Inspect the generated contact sheets and screenshots under evidence/. The showcase script rebuilds the tracked social image. The local development API uses the compiled renderer, so restart npm run dev after engine changes.
+
+## Artwork and rights
+
+The portraits, logo and backgrounds use original vector geometry created for this project. The cover is generated from the same renderer. Tiny Supply and Winkfold informed the visual research. Their artwork is not bundled. The interface uses Lucide icons and DM Sans and Space Grotesk from Fontsource. Preserve the licenses provided with those packages.
+
+The owner has not selected a license for the code, source artwork or generated portraits. No additional reuse permission is granted here. Third-party components remain under their respective licenses.

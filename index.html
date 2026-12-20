@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dots.to — Avatar studio</title>
+    <link rel="icon" href="/favicon.svg" />
+    <meta
+      name="description"
+      content="Mix illustrated faces, hairstyles and accessories to make your own avatar. Download your portrait as SVG or PNG."
+    />
+    <meta property="og:image" content="/social.png" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="./"
+          ><img src="/favicon.svg" alt="" width="42" height="42" />dots.to</a
+        >
+        <nav>
+          <button data-a="studio" aria-pressed="true">Studio</button
+          ><button data-a="gallery">Gallery</button
+          ><button data-a="developers">Developers</button>
+        </nav>
+        <div class="row">
+          <a
+            class="github"
+            href="https://github.com/marktopper/avatar.dots.to"
+            aria-label="GitHub"
+            target="_blank"
+            rel="noopener"
+            ><svg
+              width="23"
+              height="23"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path
+                d="M12 1C-1 1-3 19 8 23Q9 23 9 22V20C5 21 5 17 4 17Q5 16 6 18Q7 19 9 18L10 17C3 16 3 10 6 8Q5 6 6 4L10 6Q12 5 14 6L18 4Q19 6 18 8C21 10 21 16 14 17Q15 18 15 19V22Q15 23 16 23C27 19 25 1 12 1"
+              /></svg
+          ></a>
+          <button class="dark" data-a="export">Download</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="canvas">
+        <div id="preview"></div>
+        <div class="tools"></div>
+        <div id="seedbar">
+          <label></label
+          ><button data-a="shuffle" class="purple">Shuffle</button>
+        </div>
+        <div id="inspire"></div>
+      </section>
+      <section class="panel">
+        <div id="tabs"></div>
+        <div class="edit">
+          <div id="sub"></div>
+          <div id="editor"></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>Made with dots.to</span><button data-a="reset">Reset avatar</button>
+    </footer>
+    <dialog aria-labelledby="heading"></dialog>
+    <div role="status" id="status"></div>
+    <script type="module" src="/web/studio.ts"></script>
+  </body>
+</html>
