@@ -1,3 +1,3 @@
 import { registerAvatar } from "../src/element.js";
 registerAvatar();
-export { createAvatar } from "../src/alive.js";
+export { createAvatar, motionsFor, events } from "../src/alive.js";

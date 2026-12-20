@@ -2,6 +2,46 @@
 
 Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
 
+## Collections 1.0
+
+![Blue, Plum, Coco and Nova as humans, critters, bots and blobs](docs/collections.png)
+
+Each row uses the same seed and backdrop across **Humans**, **Critters**, **Bots** and **Blobs**. Switch collections above the editor to keep the current seed, personality and coordinated colors. From the untouched Pepper example, new collections open in Pop. Edited portraits carry compatible styles forward. The studio remembers your edits when you switch back to a collection with the same seed and preserves locked choices across shuffles. The gallery lets you choose a collection, style, animal species and personality. Hover or focus a portrait to preview its behavior. Selecting it opens it in the studio.
+
+| Collection | Starting designs | Editable examples |
+| --- | --- | --- |
+| Humans | Seven drawing styles | Hair, brows, glasses, clothing |
+| Critters | 24 species | Ears, fur, tail, snout, whiskers, neckwear |
+| Bots | 20 shells | Antenna, side panels, display, badge |
+| Blobs | 30 silhouettes | Arms, feet, finish, accessories |
+
+Companions support Pop, Soft and Ink. Use version 3 or omit the version. Omitting `collection` retains the existing human generator. The library exports `collections`, `traits` and `companionStyles` for building pickers. Use `isCompanion(config)` to narrow a saved `Resolved` configuration before reading collection-specific fields. Animal features set to `natural` follow the species. Set a specific value to keep the same ears or tail across species. The `skin` palette slot controls fur or shell color and `iris` supplies the display color on dark screens.
+
+    generateAvatar({ collection: 'critters', species: 'fox', seed: 'Blue',
+      features: { ears: 'pointed', fur: 'fluffy', accessory: 'scarf' } })
+    generateAvatar({ collection: 'bots', seed: 'Blue',
+      features: { body: 'rounded-square', eyes: 'led', antenna: 'spring' } })
+    generateAvatar({ collection: 'blobs', seed: 'Blue',
+      features: { body: 'star', finish: 'gloss' } })
+
+### Reading saved configurations in TypeScript
+
+Earlier versions returned a human `Config` from `parse()`. It now returns `Resolved`, which can also describe a companion. Existing human-only tools can keep their original function signatures by checking the collection when they load a file.
+
+    import { parse, isCompanion, type Config } from 'avatar-dots-to'
+
+    function readHuman(json: string): Config {
+      const identity = parse(json)
+      if (isCompanion(identity)) throw new TypeError('Expected a human portrait')
+      return identity
+    }
+
+## Alive 3.0
+
+![One seed responding to the same application events](docs/collections.gif)
+
+Try **Alive → Reactions** to send the same app event to different characters. All collections share 20 motions. Each new collection adds five of its own. See [motions, event mappings and examples](docs/alive.md#collections-and-app-events).
+
 ## Art 3
 
 ![Two seeds in Pop, Ink, Dots, Sketch, Soft, Retro and Pixel](docs/styles-3.png)
@@ -77,6 +117,9 @@ Use a unique `id` beginning with a letter for each inline instance in one docume
 
 For the production build, run `npm run build` then `npm start`. The Node server defaults to 127.0.0.1 on port 3000. Configure HOST and PORT for your environment. It serves the compiled site, sdk.js and all three image endpoints. Install the complete locked dependency set on the server for Sharp support. The library tarball excludes server dependencies. A static file host alone cannot serve dynamic requests.
 
+    /api/avatar.svg?collection=critters&species=fox&accessory=scarf&seed=Blue
+    /api/avatar.png?collection=bots&body=orb&antenna=spring&seed=Blue
+    /api/avatar.jpg?collection=blobs&body=star&finish=gloss&seed=Blue
     /api/avatar.svg?seed=cobalt&style=ink&size=128&animated=true
     /api/avatar.png?seed=cobalt&size=512&hair=bob&glasses=round&color.shirt=176354
     /api/avatar.jpg?seed=fox&size=512
@@ -90,6 +133,12 @@ Use seed, style, shape, version, offset, size, animated, expression, component k
 Import the repository as a Vite project with Node.js 24 and the default dependency installation. The build compiles the library into dist/ and the browser application into site/. Keep the full build dependencies available so Vercel can bundle Sharp for PNG rendering. The three Node functions in api/ use the same handler as the local server. No environment variables or database are required. Verify the three image endpoints and sdk.js after deployment.
 
 ## Contributing artwork
+
+For companions, register the feature pool in `src/collections.ts` and its editor group in `web/studio.ts`. Preserve the selection order for existing seeds. Draw centered SVG layers in `src/critters.ts` or `src/companion.ts`. Bot and blob outlines live in `src/shells.ts`. Keep the eyes near the local y = −6 line. Bind motion in `src/companion-rig.ts` and define poses or shared fallbacks in `src/behavior.ts`. Keep the resting rig visually identical to the still renderer. Run `npm test` and `npm run visual` before reviewing contact sheets.
+
+After building, `node test/collections-sheet.mjs` regenerates the comparison and all three contact sheets. With Chromium and FFmpeg installed, `node test/collections-motion.mjs` produces the four-way GIF and a local MP4 using seed Blue with explicit features and a single browser clock.
+
+### Human portraits
 
 The 240 × 240 coordinate system centers the face locally at (120, 121). Version 2 maps this point to (120, 112) and scales both hair and face by 0.8 horizontally and 0.92 vertically. Keep pupils on the local x = 0 axis of each mirrored eye. Head width and height control the hairline, ears, jaw and eye spacing. Eyes sit on the shared eye line, eyebrows follow their eyes, and the mouth and nose use the vertical offset. The renderer draws background, back hair, neck, clothing, ears, face, facial details, front hair, frames, headwear and foreground. Masks confine pupils and teeth. Review both sides of each overlap.
 

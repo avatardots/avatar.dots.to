@@ -1,7 +1,6 @@
 import {
   cue,
   durations,
-  motions,
   timeline,
   type Cue,
   type Step,
@@ -28,6 +27,7 @@ export function sequenceEditor(
   player: () => AvatarController | undefined,
   remember: () => void,
   speed: () => number,
+  available: () => Motion[],
 ) {
   let queue: Required<Cue>[] = [];
   let index = 0,
@@ -36,6 +36,8 @@ export function sequenceEditor(
   let next: Motion = "smile";
   const length = () => seconds(timeline(queue).duration / speed());
   function markup(disabled: boolean) {
+    const motions = available();
+    if (!motions.includes(next)) next = "smile";
     const step = queue[index];
     const range = (
       key: Timing,

@@ -1,5 +1,11 @@
 import { generateLoop, loops } from "./dist/loop.js";
-import { generateAvatar, parse, colors, parts } from "./dist/index.js";
+import {
+  generateAvatar,
+  parse,
+  colors,
+  parts,
+  traitNames,
+} from "./dist/index.js";
 import sharp from "sharp";
 export function api(req, res) {
   if (!req.url.startsWith("/api/")) return false;
@@ -34,11 +40,17 @@ export async function render(req, res) {
         if (!motions.every((m) => loops.includes(m))) throw Error();
         continue;
       }
-      if (["seed", "style", "shape", "background"].includes(k)) o[k] = v;
+      if (["seed", "collection", "style", "shape", "background"].includes(k))
+        o[k] = v;
       else if (["version", "offset", "size"].includes(k)) o[k] = Number(v);
       else if (k === "animated" && ["true", "false"].includes(v))
         o.animated = v === "true";
-      else if (parts.includes(k) || k === "expression") o.features[k] = v;
+      else if (
+        parts.includes(k) ||
+        traitNames.includes(k) ||
+        k === "expression"
+      )
+        o.features[k] = v;
       else if (k.startsWith("color.") && colors.includes(k.slice(6)))
         o.colors[k.slice(6)] = v;
       else throw Error();

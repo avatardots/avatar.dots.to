@@ -1,6 +1,7 @@
 import {
   createAvatar,
   type AvatarController,
+  type CompanionEvent,
   type AliveOptions,
   type Motion,
   type Mood,
@@ -20,6 +21,8 @@ export function registerAvatar() {
         "seed",
         "size",
         "family",
+        "collection",
+        "species",
         "version",
         "config",
         "personality",
@@ -52,6 +55,9 @@ export function registerAvatar() {
         if (attr("size")) options.size = Number(attr("size"));
         if (attr("version") !== null)
           options.version = Number(attr("version")) as Config["version"];
+        if (attr("collection"))
+          options.collection = attr("collection") as AliveOptions["collection"];
+        if (attr("species")) options.species = attr("species")!;
         if (attr("family")) options.style = attr("family") as Config["style"];
         if (attr("personality")) {
           alive.personality = attr("personality") as Personality;
@@ -90,6 +96,9 @@ export function registerAvatar() {
         this.mounted = false;
         this.player?.destroy();
         this.player = undefined;
+      }
+      react(event: CompanionEvent) {
+        this.player?.react(event);
       }
       play(motion: Motion, params?: Omit<Cue, "motion">) {
         this.player?.play(motion, params);
