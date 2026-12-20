@@ -14,6 +14,15 @@ The top row shows version 1. The bottom row uses the same features and colors wi
 
 New portraits use version 2. Saved version 1 links and JSON keep their original drawing. For older **seed-only** URLs, append `&version=1` to retain the old result. The library and HTTP API still default to Pop. Use `style=ink` for line art. To redraw an existing configuration with its exact parts, call `generateAvatar({ ...parse(saved), version: 2 })`.
 
+## Alive SDK
+
+Open **Alive** in the studio to preview 16 motions, choose moods and personalities, set up hover, click and idle reactions, or build a sequence. Copy the interactive embed to use the same portrait on another site.
+
+    <dots-avatar seed="fox" family="ink" personality="curious" size="160"></dots-avatar>
+    <script defer src="https://avatar.dots.to/sdk.js"></script>
+
+[Watch a motion sample](docs/alive.gif) · [Read the JavaScript, React and HTML guide](docs/alive.md)
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root, run the following.
@@ -21,9 +30,9 @@ Use Node.js 24 and npm. From the repository root, run the following.
     npm ci
     npm run dev
 
-Open the URL Vite prints. Enter a seed and press Enter, browse the tabs, click a thumbnail or use the dice to change one feature. The lock protects the selected category on Shuffle. A color lock also keeps its color. Manual edits, loading a gallery portrait and resetting can replace locked choices. The sliders control moves the facial features vertically. Use the link icon to copy a snapshot of the current identity. The URL fragment contains the configuration including the seed, so use a nonpersonal identifier. Animation and locks are local editor preferences.
+Open the URL Vite prints. Enter a seed and press Enter, browse the tabs, click a thumbnail or use the dice to change one feature. The lock protects the selected category on Shuffle. A color lock also keeps its color. Manual edits, loading a gallery portrait and resetting can replace locked choices. The sliders control moves the facial features vertically. Use the link icon to copy a snapshot of the current identity. The URL fragment contains the configuration including the seed, so use a nonpersonal identifier. Share links include Alive settings and the opening sequence. Pause and locks are local editor preferences.
 
-The gallery can export its current 16 portraits together as a ZIP. Download a standalone SVG, a static PNG or a JSON configuration. To reproduce a hand-edited portrait, use the saved configuration, since a seed alone only identifies the starting portrait.
+The gallery can export its current 16 portraits together as a ZIP. Download a still SVG, PNG, JPG or a portrait JSON configuration. JPG uses a white matte. A separate looping SVG blinks and breathes. To reproduce a hand-edited portrait, use the saved configuration, since a seed alone only identifies the starting portrait.
 
 ## TypeScript
 
@@ -53,17 +62,19 @@ Use a unique `id` beginning with a letter for each inline instance in one docume
 
 ## HTTP images
 
-For the production build, run `npm run build` then `npm start`. The Node server defaults to 127.0.0.1 on port 3000. Configure HOST and PORT for your environment. It serves the compiled site and both endpoints. Install the complete locked dependency set on the server for Sharp support. The library tarball excludes server dependencies. A static file host alone cannot serve dynamic requests.
+For the production build, run `npm run build` then `npm start`. The Node server defaults to 127.0.0.1 on port 3000. Configure HOST and PORT for your environment. It serves the compiled site, sdk.js and all three image endpoints. Install the complete locked dependency set on the server for Sharp support. The library tarball excludes server dependencies. A static file host alone cannot serve dynamic requests.
 
     /api/avatar.svg?seed=cobalt&style=ink&size=128&animated=true
     /api/avatar.png?seed=cobalt&size=512&hair=bob&glasses=round&color.shirt=176354
+    /api/avatar.jpg?seed=fox&size=512
+    /api/avatar.svg?seed=fox&alive=true&motions=blink,breathe,look-around
     /api/avatar.svg?seed=plum&shape=circle&background=transparent
 
-Use seed, style, shape, version, offset, size, animated, expression, component keys or color.ROLE. Use config with URL-encoded serialized JSON for a complete edited portrait. The background parameter takes a color or transparent. For a particular background design use config. PNG is static. Malformed options return 400, unknown API routes return 404, and successful images are publicly cacheable for one day. Keep private data out of URLs. For a public deployment configure traffic limits and disable query logging at the hosting layer. The intended domain is avatar.dots.to.
+Use seed, style, shape, version, offset, size, animated, expression, component keys or color.ROLE. Use config with URL-encoded serialized JSON for a complete edited portrait. The background parameter takes a color or transparent. For a particular background design use config. PNG and JPG are always static. SVG is still by default. Malformed options return 400, unknown API routes return 404, and successful images are publicly cacheable for one day. Keep private data out of URLs. For a public deployment configure traffic limits and disable query logging at the hosting layer. The intended domain is avatar.dots.to.
 
 ## Vercel
 
-Import the repository as a Vite project with Node.js 24 and the default dependency installation. The build compiles the library into dist/ and the browser application into site/. Keep the full build dependencies available so Vercel can bundle Sharp for PNG rendering. The two Node functions in api/ use the same handler as the local server. No environment variables or database are required. Verify both image endpoints above after deployment.
+Import the repository as a Vite project with Node.js 24 and the default dependency installation. The build compiles the library into dist/ and the browser application into site/. Keep the full build dependencies available so Vercel can bundle Sharp for PNG rendering. The three Node functions in api/ use the same handler as the local server. No environment variables or database are required. Verify the three image endpoints and sdk.js after deployment.
 
 ## Contributing artwork
 

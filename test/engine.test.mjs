@@ -289,6 +289,27 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
         svg(config),
       );
     }
+    const jpg = await call(
+      "jpg?size=128&background=transparent&shape=circle&alive=true",
+    );
+    assert.equal(jpg.headers.get("content-type"), "image/jpeg");
+    const picture = sharp(Buffer.from(await jpg.arrayBuffer()));
+    assert.equal((await picture.metadata()).width, 128);
+    assert.deepEqual(
+      [...(await picture.raw().toBuffer()).subarray(0, 3)],
+      [255, 255, 255],
+    );
+    const loop = await (
+      await call("svg?alive=true&motions=look-around,blink")
+    ).text();
+    assert.match(loop, /avleft/);
+    assert.match(loop, /avBlink/);
+    assert.doesNotMatch(loop, /avLift/);
+    assert.doesNotMatch(
+      await (await call("svg?alive=false")).text(),
+      /data-rig|<style/,
+    );
+    assert.equal((await call("svg?alive=true&motions=unknown")).status, 400);
     const png = await call("png?size=100&hair=bob&seed=k");
     assert.equal(png.headers.get("content-type"), "image/png");
     assert.deepEqual(

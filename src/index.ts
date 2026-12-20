@@ -41,6 +41,17 @@ const star = "M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z";
 const heart = "M0 7Q-12 -1 -6 -5Q-3 -8 0 -4Q4 -9 7 -5Q11 -1 0 7Z";
 const bolt = "M2 -9L-6 2H-1L-3 10L7 -3H2Z";
 export function generateAvatar(o: Options = {}) {
+  return draw(o, false);
+}
+
+// Motion targets exist only on interactive instances. The original, static
+// renderer remains the source of truth for both artwork and saved identities.
+export function generateRig(o: Options) {
+  return draw({ ...o, animated: false }, true);
+}
+function draw(o: Options, rigged: boolean) {
+  const target = (name: string, art: string) =>
+    rigged ? `<g data-rig="${name}">${art}</g>` : art;
   const { version, features: f, colors: c, style, shape, offset } = resolve(o),
     i = (key: Part) => catalog[key].indexOf(f[key]);
   const size = o.size ?? 256,
@@ -68,7 +79,11 @@ export function generateAvatar(o: Options = {}) {
     defs += `<clipPath id="${id}-${name}">${body}</clipPath>`;
   }
   const motion = (name: string, body: string) =>
-    o.animated ? `<g class="${id}-${name}">${body}</g>` : body;
+    rigged
+      ? target(name, body)
+      : o.animated
+        ? `<g class="${id}-${name}">${body}</g>`
+        : body;
   const j = i("face");
   const [w, h, a, b] = [
     [60, 67, 48, 30],
@@ -128,6 +143,7 @@ export function generateAvatar(o: Options = {}) {
   const q = i("eyes"),
     u = i("pupils");
   function eye(side: number) {
+    const gaze = (art: string) => target(side === -1 ? "left" : "right", art);
     const closed = closedEyes.includes(f.eyes) || (q === 5 && side === 1);
     const pupil = [
       dot(-2, -3, 2, white),
@@ -232,24 +248,29 @@ export function generateAvatar(o: Options = {}) {
         e(0, 0, 5.6, 7, K) +
         scale(ink ? 0.6 : 0.82, ink ? 0.6 : 0.82, pupil);
       return (
-        (ink ? "" : p(eyeShape, white, 1.7)) +
-        clip(
-          "eye" + side,
-          ink && f.eyes === "tall" ? scale(0.86, 1.35, iris) : iris,
-        ) +
+        (ink
+          ? gaze(
+              clip(
+                "eye" + side,
+                f.eyes === "tall" ? scale(0.86, 1.35, iris) : iris,
+              ),
+            )
+          : p(eyeShape, white, 1.7) + clip("eye" + side, gaze(iris))) +
         line(lid, 3)
       );
     }
-    if (dots) return e(0, 0, 4 + (q % 3), 6 + (q % 5), K);
+    if (dots) return gaze(e(0, 0, 4 + (q % 3), 6 + (q % 5), K));
     define("eye" + side, p(eyeShape, K));
     return (
       p(eyeShape, white, 2.1) +
       clip(
         "eye" + side,
-        at(
-          q === 10 ? side * 5 : side,
-          0,
-          e(0, 0, 7, 9, "#" + c.iris) + e(0, 0, 5.6, 7, K) + pupil,
+        gaze(
+          at(
+            q === 10 ? side * 5 : side,
+            0,
+            e(0, 0, 7, 9, "#" + c.iris) + e(0, 0, 5.6, 7, K) + pupil,
+          ),
         ),
       ) +
       (f.eyes === "lash"
@@ -308,11 +329,14 @@ export function generateAvatar(o: Options = {}) {
             at(
               0,
               -(modern ? 17 : 20) - (q === 27 && s === 1 ? 6 : 0),
-              p(
-                brow,
-                [10, 12].includes(i("brows")) ? K : "none",
-                (modern ? 0.78 : 1) *
-                  [3, 4, 6, 3, 3, 2, 4, 1.5][i("brows") % 8],
+              target(
+                "brow",
+                p(
+                  brow,
+                  [10, 12].includes(i("brows")) ? K : "none",
+                  (modern ? 0.78 : 1) *
+                    [3, 4, 6, 3, 3, 2, 4, 1.5][i("brows") % 8],
+                ),
               ),
             ),
         ),
@@ -1113,7 +1137,17 @@ export function generateAvatar(o: Options = {}) {
     modern && [1, 11, 15, 17, 18, 19, 21].includes(beard)
       ? at(120, 158 + offset, open ? e(0, 3, 17, 11, S) : e(0, 1, 14, 6, S))
       : "";
-  const expression = eyes + nose + lipSpace + mouth;
+  const reactions = rigged
+    ? at(
+        120,
+        158 + offset,
+        `<g data-rig="expression" opacity="0">` +
+          (lipSpace ? e(0, 2, 17, 11, S) : "") +
+          `<path data-rig="lips" fill="none" stroke-width="2.5"/><path data-rig="tongue" fill="${pink}" stroke-width="0"/></g>`,
+      )
+    : "";
+  const expression =
+    eyes + nose + lipSpace + target("mouth", mouth) + reactions;
   const portrait =
     ears +
     temples +
@@ -1136,7 +1170,9 @@ export function generateAvatar(o: Options = {}) {
     group("translate(120 112) scale(.8 .92) translate(-120 -121)", art);
   const drawing =
     background +
-    (modern ? motion("rear", headLayer(fit(back))) : fit(back)) +
+    (modern
+      ? motion("rear", headLayer(fit(back)))
+      : target("rear", fit(back))) +
     trunk +
     body +
     wardrobe +

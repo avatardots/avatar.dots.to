@@ -1,3 +1,4 @@
+import { testAlive } from "./alive-browser.mjs";
 import { unzipSync } from "fflate";
 import { chromium } from "playwright";
 import { server } from "../server.mjs";
@@ -122,7 +123,7 @@ try {
   await click("motion");
   assert.equal(
     await page
-      .locator("#preview .previewArt-nod")
+      .locator("#preview [data-rig=nod]")
       .evaluate((el) => getComputedStyle(el).animationName),
     "none",
   );
@@ -252,6 +253,7 @@ try {
   );
   console.log("100 SVGs loaded in " + (Date.now() - t) + "ms", errors);
   assert.deepEqual(errors, []);
+  await testAlive(browser, origin);
 } finally {
   server.close();
   await browser.close();
