@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fixtures from "./v1.json" with { type: "json" };
@@ -17,6 +18,7 @@ import {
   catalog,
   parts,
   metadata,
+  closedEyes,
 } from "../dist/index.js";
 import { DOMParser } from "@xmldom/xmldom";
 import sharp from "sharp";
@@ -25,41 +27,103 @@ import { once } from "node:events";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { Avatar } from "../dist/react.js";
-test("every selectable primary variant has a distinct rendering in a neutral portrait", async () => {
-  const duplicates = [];
-  for (const part of parts) {
-    const rendered = new Map();
-    for (const value of catalog[part]) {
-      const config = {
-        seed: "proof",
-        size: 192,
-        features: {
-          face: "oval",
-          hair: "bald",
-          beard: "none",
-          eyes: "open",
-          mouth: "grin",
-          glasses: "none",
-          hat: "none",
-          extra: "none",
-          shirt: "tank",
-          marks: "none",
-          background: "solid",
-          pattern: "none",
-          foreground: "none",
-          [part]: value,
-        },
-      };
-      const bytes = await sharp(Buffer.from(svg(config)))
-        .png()
-        .toBuffer();
-      const key = bytes.toString("base64");
-      if (rendered.has(key)) duplicates.push([part, value, rendered.get(key)]);
-      rendered.set(key, value);
-    }
-  }
-  assert.deepEqual(duplicates, []);
+test("v1 SVGs match the pre-redesign renderer, including animation", () => {
+  const svgBytes = fixtures
+    .map((config) => svg({ ...config, animated: true }))
+    .join("");
+  assert.equal(
+    createHash("sha256").update(svgBytes).digest("hex"),
+    "5806f56cee88a228bff28719d44857a0fe4b8863b65a67d59691261e5492f7e1",
+  );
 });
+
+test("v2 looks forward at every eye setting, including the gaze and wink options", () => {
+  assert.equal(resolve().version, 2);
+  const parser = new DOMParser();
+  for (const style of ["ink", "pop", "dots"])
+    for (const eyes of catalog.eyes) {
+      const config = {
+        style,
+        animated: true,
+        features: { eyes, marks: "none", pupils: "solid" },
+      };
+      const art = svg(config);
+      assert.doesNotMatch(art, /transform:rotate/);
+      const groups = Array.from(
+        parser.parseFromString(art, "image/svg+xml").getElementsByTagName("g"),
+      );
+      const lids = groups.filter((g) => g.getAttribute("class") === "av-blink");
+      assert.equal(lids.length, 2);
+      const [left, right] = lids.map((g) =>
+        g.parentNode.parentNode
+          .getAttribute("transform")
+          .match(/translate\((\d+) (\d+)\)/)
+          .slice(1)
+          .map(Number),
+      );
+      assert.equal(left[0] + right[0], 240);
+      assert.equal(left[1], right[1]);
+      const pupils = lids.flatMap((g) =>
+        Array.from(g.getElementsByTagName("ellipse")),
+      );
+      const visible = closedEyes.includes(eyes) ? 0 : eyes === "wink" ? 1 : 2;
+      assert.equal(pupils.length, visible * (style === "dots" ? 1 : 2));
+      for (const pupil of pupils) {
+        assert.equal(pupil.getAttribute("cx"), "0");
+        for (
+          let node = pupil.parentNode;
+          !lids.includes(node);
+          node = node.parentNode
+        )
+          assert.doesNotMatch(
+            node.getAttribute("transform") ?? "",
+            /translate|rotate/,
+          );
+      }
+    }
+});
+
+for (const style of ["pop", "ink"])
+  test(
+    style + " variants render distinctly in a neutral portrait",
+    async () => {
+      const duplicates = [];
+      for (const part of parts) {
+        const rendered = new Map();
+        for (const value of catalog[part]) {
+          const config = {
+            seed: "proof",
+            style,
+            size: 192,
+            features: {
+              face: "oval",
+              hair: "bald",
+              beard: "none",
+              eyes: "open",
+              mouth: "grin",
+              glasses: "none",
+              hat: "none",
+              extra: "none",
+              shirt: "tank",
+              marks: "none",
+              background: "solid",
+              pattern: "none",
+              foreground: "none",
+              [part]: value,
+            },
+          };
+          const bytes = await sharp(Buffer.from(svg(config)))
+            .png()
+            .toBuffer();
+          const key = bytes.toString("base64");
+          if (rendered.has(key))
+            duplicates.push([part, value, rendered.get(key)]);
+          rendered.set(key, value);
+        }
+      }
+      assert.deepEqual(duplicates, []);
+    },
+  );
 test("10,000 seeded portraits, stable choices, valid XML, resolvable local references", () => {
   const parser = new DOMParser({ onError: (level, msg) => assert.fail(msg) });
   for (let i = 0; i < 10000; i++) {
@@ -189,6 +253,15 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
       await (await call("svg?size=100&hair=bob&seed=k")).text(),
       expected,
     );
+    for (const version of [1, 2]) {
+      const expected = svg({ version, seed: "gallery4", style: "ink" });
+      assert.equal(
+        await (
+          await call("svg?seed=gallery4&style=ink&version=" + version)
+        ).text(),
+        expected,
+      );
+    }
     for (const style of ["pop", "ink", "dots"]) {
       const solid = resolve({ seed: "7", style, background: "abcdef" });
       assert.equal(solid.features.pattern, "none");
@@ -225,7 +298,7 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
     for (const q of [
       "size=9000",
       "color.hair=red",
-      "version=2",
+      "version=3",
       "eyes=invalid",
       "config=abc",
     ])

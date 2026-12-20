@@ -2,9 +2,17 @@
 
 Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
 
-![Eighteen portraits from the renderer in three rows of Pop, Ink and Dots](public/social.png)
+![Eighteen portraits from the renderer in three rows of Ink, Pop and Dots](public/social.png)
 
-**Pop** uses warm colors and expressive eyes. **Ink** pares the portraits down to linework and solid silhouettes with small color accents. **Dots** uses rounded square faces and simple dot eyes. These treatments share a component catalog. Ink keeps the drawing colors fixed and allows background and iris colors. Dots simplifies the eyes and uses a fixed nose and pupils. Switch to Pop to reveal those selections.
+**Pop** uses warm colors and expressive eyes. **Ink** opens the studio with solid black silhouettes and fine linework on a quiet background. **Dots** uses rounded square faces and simple dot eyes. These treatments share a component catalog. Ink keeps the drawing colors fixed and allows background and iris colors. Dots simplifies the eyes and uses a fixed nose and pupils. Switch to Pop to reveal those selections.
+
+## Front-facing portraits
+
+![The same six configurations drawn by version 1 above and version 2 below](docs/portraits.png)
+
+The top row shows version 1. The bottom row uses the same features and colors with version 2. Open eyes look straight ahead, and animated portraits blink and lift gently without turning. Winks, closed expressions and sunglasses remain available.
+
+New portraits use version 2. Saved version 1 links and JSON keep their original drawing. For older **seed-only** URLs, append `&version=1` to retain the old result. The library and HTTP API still default to Pop. Use `style=ink` for line art. To redraw an existing configuration with its exact parts, call `generateAvatar({ ...parse(saved), version: 2 })`.
 
 ## Run locally
 
@@ -40,7 +48,7 @@ Use a unique `id` beginning with a letter for each inline instance in one docume
 - `catalog` lists the IDs by category. `metadata` lists drawing anchors, layers and dependencies. Use `features` to replace individual choices. Expressions include happy, surprised, relaxed, curious and wink. Explicit features take precedence.
 - `palettes` exposes color roles. Supply six hex digits with an optional leading hash. Use `background: 'transparent'` or a solid hex color to override a generated backdrop. Select background artwork under `features.background`.
 - Supported shapes are square, circle and rounded. Sizes range from 16 to 2048 pixels. The vertical offset is an integer from −5 to 5. Animation defaults to off in the library and follows reduced motion when enabled.
-- Version 1 hashes each category separately and selects from ordered pools. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Serialized version 1 records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
+- Both versions hash each category separately and select from ordered pools. Version 2 favors readable expressions and simpler Ink backgrounds. Explicit selections take precedence. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Each serialized configuration records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
 - Hidden features keep their selections where possible. Closed eyes conceal pupils, closed mouths conceal teeth, hats adapt the hairline, and transparent backgrounds disable patterns. An explicit pattern replaces a generated transparent backdrop with a solid base. An explicit headphone accessory takes precedence over generated headwear. If both conflicting parts are explicit, transparency or headwear wins. Distinct configurations can look identical. No total count is inferred by multiplying the catalog sizes.
 
 ## HTTP images
@@ -59,10 +67,10 @@ Import the repository as a Vite project with Node.js 24 and the default dependen
 
 ## Contributing artwork
 
-The 240 × 240 coordinate system centers the face at (120, 121). Head width and height control the hairline, ears, jaw and eye spacing. Eyes sit on the shared eye line, eyebrows follow their eyes, and the mouth and nose use the vertical offset. The renderer draws background, back hair, neck, clothing, ears, face, facial details, front hair, frames, headwear and foreground. Masks confine pupils and teeth. Review both sides of each overlap.
+The 240 × 240 coordinate system centers the face locally at (120, 121). Version 2 maps this point to (120, 112) and scales both hair and face by 0.8 horizontally and 0.92 vertically. Keep pupils on the local x = 0 axis of each mirrored eye. Head width and height control the hairline, ears, jaw and eye spacing. Eyes sit on the shared eye line, eyebrows follow their eyes, and the mouth and nose use the vertical offset. The renderer draws background, back hair, neck, clothing, ears, face, facial details, front hair, frames, headwear and foreground. Masks confine pupils and teeth. Review both sides of each overlap.
 
 1. Choose a stable lowercase ID and add it to a new version of the relevant pool in src/catalog.ts. Document anchors and dependencies.
-2. Draw the paths in src/index.ts in the matching order. Use the existing drawing helpers, palette roles and scoped definitions. Update editor thumbnails and compatibility behavior if needed.
+2. Draw the paths in src/index.ts in the matching order. Version 2 hair paths live in src/hair.ts by ID. Use the existing drawing helpers, palette roles and scoped definitions. Update editor thumbnails and compatibility behavior if needed.
 3. Render a fixed seed with and without the new part. Check small and large sizes, related components and the three treatments. Include the examples and test evidence in your pull request.
 
 ## Checks and visual evidence
@@ -75,7 +83,7 @@ The 240 × 240 coordinate system centers the face at (120, 121). Head width and 
     npm run sheets
     node test/showcase.mjs
 
-On macOS the browser suite uses installed Chrome. Elsewhere install Playwright Chromium. The engine suite validates 10,000 seeded portraits, exercises each catalog entry, compares a bounded set of raster outputs and checks the API and React wrapper. Browser checks cover editing, sharing, exports and responsive layouts. Inspect the generated contact sheets and screenshots under evidence/. The showcase script rebuilds the tracked social image. The local development API uses the compiled renderer, so restart npm run dev after engine changes.
+On macOS the browser suite uses installed Chrome. Elsewhere install Playwright Chromium. The engine suite validates 10,000 seeded portraits, exercises each catalog entry, compares a bounded set of raster outputs and checks the API and React wrapper. Browser checks cover editing, sharing, exports and responsive layouts. Inspect the generated contact sheets and screenshots under evidence/. The showcase script rebuilds the tracked social image and version comparison. The local development API uses the compiled renderer, so restart npm run dev after engine changes.
 
 ## Artwork and rights
 

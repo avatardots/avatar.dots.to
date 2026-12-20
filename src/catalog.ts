@@ -80,7 +80,7 @@ export type Color = keyof typeof palettes;
 export const colors = Object.keys(palettes) as Color[];
 export type Features = Record<Part, string>;
 export type Config = {
-  version: 1;
+  version: 1 | 2;
   seed: string;
   style: (typeof styles)[number];
   shape: (typeof shapes)[number];
@@ -175,19 +175,40 @@ export function numberFor(s: string) {
 export function check(ok: unknown, field: string): asserts ok {
   if (!ok) throw new TypeError("Invalid " + field);
 }
+// Bias generated portraits toward readable expressions at icon sizes.
+// The full catalog is used for the remaining rolls and for manual edits.
+const portraitDefaults: Partial<Record<Part, string[]>> = {
+  eyes: words(
+    "open open wide almond dot gentle round calm lash curious bright",
+  ),
+  pupils: words("solid shine solid twin solid"),
+  nose: words("curve bridge soft curve wedge point button paired"),
+  brows: words(
+    "classic brush arch wave high fine taper short broken tilt browline",
+  ),
+  mouth: words(
+    "smile grin smirk soft smile shy relaxed dimple cheeky sweet giggle",
+  ),
+  teeth: words("band band tongue"),
+  glasses: words("round round soft-square rimless club aviator wayfarer"),
+  marks: words("freckles mole none none dimples beauty none"),
+  shirt: words("crew hoodie stripes polo turtleneck collar blazer sweater"),
+};
+
 export function resolve(o: Options = {}): Config {
   const {
     seed = "dots",
     style = "pop",
     shape = "square",
     offset = 0,
-    version = 1,
+    version = 2,
   } = o;
-  check(version === 1, "version");
+  check(version === 1 || version === 2, "version");
   check(typeof seed === "string" && seed.length <= 120, "seed");
   check(styles.includes(style), "style");
   check(shapes.includes(shape), "shape");
   check(Number.isInteger(offset) && Math.abs(offset) <= 5, "offset");
+  // Both drawing versions use the same category salts and component IDs.
   const pick = (k: string, a: string[]) =>
     a[numberFor("1/" + seed + "/" + k) % a.length];
   const f = {} as Features,
@@ -217,6 +238,20 @@ export function resolve(o: Options = {}): Config {
     if (chance && numberFor(seed + k + "chance") % 100 >= chance)
       choice = k === "marks" ? "blush" : "none";
     if (k === "background" && numberFor(seed + "solid") % 3) choice = "solid";
+    const common = portraitDefaults[k];
+    if (
+      version === 2 &&
+      common &&
+      choice !== "none" &&
+      numberFor(seed + "/favor/" + k) % 4 !== 0
+    )
+      choice = pick("portrait/" + k, common);
+    if (version === 2 && style === "ink") {
+      // Keep the paper quiet by default. Explicit selections still take priority.
+      if (k === "pattern" || k === "foreground") choice = "none";
+      if (k === "background") choice = "solid";
+      if (k === "marks" && choice === "blush") choice = "none";
+    }
     f[k] = overrides[k] ?? choice;
     check(pool.includes(f[k]), k);
   }
@@ -224,8 +259,12 @@ export function resolve(o: Options = {}): Config {
     c[k] = (
       o.colors?.[k] ??
       (style === "ink" && k === "background"
-        ? "f4f2ee"
-        : pick(Object.hasOwn(catalog, k) ? "color/" + k : k, palettes[k]))
+        ? version === 2
+          ? "f4f4f2"
+          : "f4f2ee"
+        : style === "ink" && version === 2 && k === "iris"
+          ? "171717"
+          : pick(Object.hasOwn(catalog, k) ? "color/" + k : k, palettes[k]))
     ).replace(/^#/, "");
     check(/^[a-f0-9]{6}$/i.test(c[k]), k);
   }
@@ -250,13 +289,16 @@ export function resolve(o: Options = {}): Config {
       f.background = "solid";
     else f.pattern = "none";
   }
-  return { version: 1, seed, style, shape, features: f, colors: c, offset };
+  return { version, seed, style, shape, features: f, colors: c, offset };
 }
 export const serialize = (o: Options) => JSON.stringify(resolve(o));
 export function parse(s: string) {
   const o = JSON.parse(s);
   check(
-    o && typeof o === "object" && !Array.isArray(o) && o.version === 1,
+    o &&
+      typeof o === "object" &&
+      !Array.isArray(o) &&
+      (o.version === 1 || o.version === 2),
     "configuration",
   );
   return resolve(o);
