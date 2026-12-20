@@ -1,3 +1,4 @@
+import { mouthProfile } from "./lips.js";
 import type { Pose } from "./behavior.js";
 
 // Bind once. An animation frame never rebuilds the SVG or changes its IDs.
@@ -6,6 +7,10 @@ export function bindRig(svg: SVGSVGElement) {
     Array.from(svg.querySelectorAll<SVGElement>(`[data-rig="${name}"]`));
   const [head] = all("nod"),
     [hair] = all("rear"),
+    [shoulders] = all("shoulders"),
+    [accessory] = all("accessory"),
+    [fringe] = all("fringe"),
+    jewels = all("jewel"),
     lids = all("blink"),
     [cheeks] = all("cheeks"),
     brows = all("brow");
@@ -27,7 +32,12 @@ export function bindRig(svg: SVGSVGElement) {
     [expression] = all("expression"),
     [kiss] = all("pucker"),
     [lips] = all("lips"),
+    [aperture] = all("aperture"),
+    [bite] = all("bite"),
+    [creases] = all("creases"),
     [tongue] = all("tongue");
+  const lipsModel = mouthProfile(expression.dataset.mouth!);
+  creases.setAttribute("d", lipsModel.detail);
   const ink =
     expression.parentElement?.parentElement?.getAttribute("stroke") ??
     svg.getAttribute("stroke")!;
@@ -36,7 +46,7 @@ export function bindRig(svg: SVGSVGElement) {
   }
   const move = (el: SVGElement, x: number, y: number) =>
     set(el, "transform", `translate(${x} ${y})`);
-  return (pose: Pose) => {
+  return (pose: Required<Pose>) => {
     const {
       x,
       y,
@@ -53,9 +63,25 @@ export function bindRig(svg: SVGSVGElement) {
       blush,
     } = pose;
     const transform = `translate(${shift} ${lift}) rotate(${tilt} 120 175)`;
-    for (const layer of [head, hair]) set(layer, "transform", transform);
+    set(head, "transform", transform);
+    set(hair, "transform", transform + ` rotate(${pose.sway * 0.5} 120 90)`);
+    set(fringe, "transform", `rotate(${-pose.sway * 0.24} 120 100)`);
+    for (const [i, jewel] of jewels.entries())
+      set(
+        jewel,
+        "transform",
+        `rotate(${(i ? -1 : 1) * (pose.sway * 3 - tilt)})`,
+      );
+    for (const layer of [shoulders, accessory])
+      set(
+        layer,
+        "transform",
+        `translate(${shift * 0.22} ${lift * 0.32}) rotate(${tilt * 0.18} 120 205)`,
+      );
     for (const [i, brow] of brows.entries()) {
-      const arch = asymmetry * (i === 0 ? 1 : -1);
+      const arch =
+        asymmetry * (i === 0 ? 1 : -1) +
+        (i === 0 ? pose.leftBrow : pose.rightBrow);
       set(
         brow,
         "transform",
@@ -84,32 +110,32 @@ export function bindRig(svg: SVGSVGElement) {
     const weight = pucker / (pucker + Math.max(Math.abs(smile), open));
     set(kiss, "opacity", String(weight));
     set(lips, "opacity", String(1 - weight));
-    set(tongue, "opacity", String(1 - weight));
+    set(creases, "opacity", String((1 - weight) * (1 - open)));
     if (pucker > 0)
       set(
         kiss,
         "transform",
         `scale(${1.5 - 0.5 * pucker} ${0.5 + 0.5 * pucker})`,
       );
-    if (weight === 1) return;
-    const w = 9 + Math.abs(smile) * 5 - open * 2,
-      corner = -3.6 * smile;
-    const center = smile * 9;
-    const top = center - open * 13,
-      bottom = center + open * 23;
-    const curve = w * (0.33 + 0.67 * open * (1 - Math.abs(smile)));
-    set(
-      lips,
-      "d",
-      `M-${w} ${corner}C-${curve} ${top * 0.72} ${curve} ${top * 0.72} ${w} ${corner}C${curve} ${bottom * 0.72} -${curve} ${bottom * 0.72} -${w} ${corner}Z`,
-    );
+    const { path, space, upper, lower } = lipsModel.draw(smile, open);
+    set(lips, "d", path);
     set(lips, "fill", ink);
+    set(aperture, "d", path);
+    set(
+      bite,
+      "opacity",
+      String(Math.min(1, space / 3) * (1 - weight) * (1 - open * 0.75)),
+    );
+    set(
+      bite,
+      "transform",
+      `translate(0 ${upper}) scale(.85 ${Math.min(1, space / 7)})`,
+    );
+    set(tongue, "opacity", String(1 - weight));
     set(
       tongue,
       "d",
-      open > 0.45
-        ? `M-${w * 0.48} ${(corner + bottom) * 0.41} Q0 ${(corner + bottom) * 0.18} ${w * 0.48} ${(corner + bottom) * 0.41} Q0 ${(corner + bottom) * 0.55} -${w * 0.48} ${(corner + bottom) * 0.41}Z`
-        : "",
+      open > 0.45 ? `M-8 ${lower}Q0 ${lower - space * 0.72} 8 ${lower}Z` : "",
     );
   };
 }

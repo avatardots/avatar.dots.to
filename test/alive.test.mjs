@@ -14,6 +14,8 @@ import {
   generateAvatar,
   resolve,
   serialize,
+  styles,
+  catalog,
 } from "../dist/index.js";
 import { generateLoop } from "../dist/loop.js";
 import { DOMParser } from "@xmldom/xmldom";
@@ -55,8 +57,8 @@ test("registered actions and personality defaults have valid channels and bounde
 test("adding animation targets preserves static pixels and saved identities", async () => {
   const parser = new DOMParser({ onError: (_, msg) => assert.fail(msg) });
   const pixels = (markup) => sharp(Buffer.from(markup)).raw().toBuffer();
-  for (const version of [1, 2])
-    for (const style of ["pop", "ink", "dots"])
+  for (const version of [1, 2, 3])
+    for (const style of version === 3 ? styles : ["pop", "ink", "dots"])
       for (const eyes of ["open", "happy", "wink", "tall", "gaze"]) {
         const config = resolve({
           version,
@@ -119,4 +121,21 @@ test("facial expressions release each channel at both endpoints", () => {
   assert.equal(sample("blush", 0.5).blush, 1);
   assert.equal(sample("skeptical", 0.5).asymmetry, 1);
   assert(sample("think", 0.5).y < 0);
+});
+
+import { mouthProfile } from "../dist/lips.js";
+test("all mouth profiles stay distinct through smiles, laughter and yawns", () => {
+  for (const [smile, open] of [
+    [1, 0],
+    [0.9, 0.45],
+    [0, 1],
+  ]) {
+    const shapes = catalog.mouth.map((m) => {
+      const { path, space } = mouthProfile(m).draw(smile, open);
+      assert.doesNotMatch(path, /NaN|undefined|Infinity/);
+      assert(space >= 0);
+      return path;
+    });
+    assert.equal(new Set(shapes).size, catalog.mouth.length);
+  }
 });

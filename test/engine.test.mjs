@@ -17,6 +17,7 @@ import {
   batch,
   catalog,
   parts,
+  styles,
   metadata,
   closedEyes,
 } from "../dist/index.js";
@@ -127,7 +128,11 @@ for (const style of ["pop", "ink"])
 test("10,000 seeded portraits, stable choices, valid XML, resolvable local references", () => {
   const parser = new DOMParser({ onError: (level, msg) => assert.fail(msg) });
   for (let i = 0; i < 10000; i++) {
-    const o = { seed: "portrait" + i, style: ["pop", "ink", "dots"][i % 3] };
+    const o = {
+      seed: "portrait" + i,
+      version: 3,
+      style: styles[i % styles.length],
+    };
     const x = svg(o);
     assert.equal(x, svg(parse(serialize(o))));
     assert.doesNotMatch(x, /undefined|NaN|Infinity/);
@@ -253,7 +258,7 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
       await (await call("svg?size=100&hair=bob&seed=k")).text(),
       expected,
     );
-    for (const version of [1, 2]) {
+    for (const version of [1, 2, 3]) {
       const expected = svg({ version, seed: "gallery4", style: "ink" });
       assert.equal(
         await (
@@ -262,7 +267,7 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
         expected,
       );
     }
-    for (const style of ["pop", "ink", "dots"]) {
+    for (const style of styles) {
       const solid = resolve({ seed: "7", style, background: "abcdef" });
       assert.equal(solid.features.pattern, "none");
       const image = svg(solid);
@@ -319,7 +324,8 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
     for (const q of [
       "size=9000",
       "color.hair=red",
-      "version=3",
+      "version=4",
+      "version=2&style=retro",
       "eyes=invalid",
       "config=abc",
     ])
@@ -327,4 +333,109 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
   } finally {
     server.close();
   }
+});
+
+test("six hundred saved and seed-based portraits match pre-Art-3 SVG bytes", () => {
+  const hash = createHash("sha256");
+  for (const version of [1, 2])
+    for (const style of ["pop", "ink", "dots"])
+      for (let i = 0; i < 100; i++) {
+        const options = {
+          version,
+          style,
+          seed: "identity" + i,
+          animated: Boolean(i % 2),
+        };
+        hash.update(svg(options));
+        if (version === 2) {
+          assert.equal(svg(options), svg({ ...options, version: undefined }));
+          const original = resolve(options);
+          assert.deepEqual(resolve({ ...options, version: 3 }), {
+            ...original,
+            version: 3,
+          });
+          assert.notEqual(svg(options), svg({ ...options, version: 3 }));
+        }
+      }
+  assert.equal(
+    hash.digest("hex"),
+    "478248d1e7102e703d88f584c06913d3346e0d7a4e2621231f180c1831cf10d0",
+  );
+});
+
+test("each edition renders valid standalone portraits with intentional geometry", async () => {
+  const images = new Set();
+  for (const style of styles) {
+    const o = {
+      version: 3,
+      seed: "gallery27",
+      style,
+      size: 128,
+      background: "transparent",
+    };
+    const svgText = svg(o);
+    assert.match(svg({ ...o, background: "123abc" }), /fill="#123abc"/);
+    assert.doesNotMatch(svgText, /data-rig|<image|<script/);
+    const pixels = await sharp(Buffer.from(svgText))
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+    assert.equal(pixels[3], 0);
+    assert.equal(pixels[4 * (64 * 128 + 64) + 3], 255);
+    images.add(pixels.toString("base64"));
+  }
+  assert.equal(images.size, styles.length);
+  for (const hair of catalog.hair) {
+    const pixel = svg({ style: "pixel", features: { hair, hat: "none" } });
+    assert.doesNotMatch(pixel, /NaN|undefined|Infinity/);
+  }
+});
+
+test("Pixel eye and nose choices produce distinct drawings", async () => {
+  for (const part of ["eyes", "nose"]) {
+    const outputs = new Set();
+    for (const name of catalog[part]) {
+      const markup = svg({
+        style: "pixel",
+        seed: "gallery1",
+        size: 240,
+        features: {
+          [part]: name,
+          glasses: "none",
+          hat: "none",
+          hair: "bald",
+          marks: "none",
+          beard: "none",
+        },
+      });
+      const png = await sharp(Buffer.from(markup)).png().toBuffer();
+      outputs.add(png.toString("base64"));
+    }
+    assert.equal(outputs.size, catalog[part].length, part);
+  }
+});
+
+test("Pixel highlights stay distinct on narrow eyes", async () => {
+  for (const size of [128, 192, 256])
+    for (const eyes of ["half", "heavy", "stern", "sleepy", "tired", "tiny"]) {
+      const outputs = new Set();
+      for (const pupils of catalog.pupils) {
+        const markup = svg({
+          style: "pixel",
+          seed: "gallery1",
+          size,
+          features: {
+            eyes,
+            pupils,
+            glasses: "none",
+            hat: "none",
+            hair: "bald",
+            marks: "none",
+          },
+        });
+        const png = await sharp(Buffer.from(markup)).png().toBuffer();
+        outputs.add(png.toString("base64"));
+      }
+      assert.equal(outputs.size, catalog.pupils.length, `${eyes} at ${size}`);
+    }
 });

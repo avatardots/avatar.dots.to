@@ -46,6 +46,16 @@ try {
   await page.setViewportSize({ width: 1280, height: 940 });
   await click("motion");
   const start = await image();
+  await click("edition");
+  assert.notEqual(await image(), start);
+  await click("edition");
+  assert.equal(await image(), start);
+  for (const family of ["sketch", "retro", "soft", "pixel", "ink"]) {
+    await page.locator("#family").selectOption(family);
+    assert.equal(await page.locator("#family").inputValue(), family);
+    assert(await page.locator("#preview svg").count());
+  }
+  assert.equal(await image(), start);
   await click("set:round");
   assert.notEqual(start, await image());
   await click("lock");

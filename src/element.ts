@@ -20,6 +20,7 @@ export function registerAvatar() {
         "seed",
         "size",
         "family",
+        "version",
         "config",
         "personality",
         "mood",
@@ -49,6 +50,8 @@ export function registerAvatar() {
         const alive = { ...options.alive };
         if (attr("seed") !== null) options.seed = attr("seed")!;
         if (attr("size")) options.size = Number(attr("size"));
+        if (attr("version") !== null)
+          options.version = Number(attr("version")) as Config["version"];
         if (attr("family")) options.style = attr("family") as Config["style"];
         if (attr("personality")) {
           alive.personality = attr("personality") as Personality;

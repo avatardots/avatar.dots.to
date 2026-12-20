@@ -2,26 +2,38 @@
 
 Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
 
-![Eighteen portraits from the renderer in three rows of Ink, Pop and Dots](public/social.png)
+## Art 3
 
-**Pop** uses warm colors and expressive eyes. **Ink** opens the studio with solid black silhouettes and fine linework on a quiet background. **Dots** uses rounded square faces and simple dot eyes. These treatments share a component catalog. Ink keeps the drawing colors fixed and allows background and iris colors. Dots simplifies the eyes and uses a fixed nose and pupils. Switch to Pop to reveal those selections.
+![Two seeds in Pop, Ink, Dots, Sketch, Soft, Retro and Pixel](docs/styles-3.png)
 
-## Front-facing portraits
+The studio opens in **Ink**. Change the style below the palette to redraw the same character. Try the **Art 3** button next to the style picker to compare with Art 2. Undo restores the previous edit.
 
-![The same six configurations drawn by version 1 above and version 2 below](docs/portraits.png)
+| Style | Drawing |
+| --- | --- |
+| Ink | Black silhouettes, tapered hair strokes and light cast shadows. Background and iris colors are editable. |
+| Pop | Saturated clothing, contour shading and bright eyes. |
+| Dots | Rounded square faces and simple eyes with fixed pupils and nose. |
+| Sketch | Loose double contours, diagonal pencil hatching and muted color. |
+| Soft | Pastel tints, softer outlines, large eyes and cheek color. |
+| Retro | Heavy outlines, halftone shadows and pie-cut pupils. |
+| Pixel | Stepped hair and face silhouettes and block eyes. Small accessories retain vector details. |
 
-The top row shows version 1. The bottom row uses the same features and colors with version 2. Open eyes look straight ahead, and animated portraits blink and lift gently without turning. Winks, closed expressions and sunglasses remain available.
+### Same seeds, different drawings
 
-New portraits use version 2. Saved version 1 links and JSON keep their original drawing. For older **seed-only** URLs, append `&version=1` to retain the old result. The library and HTTP API still default to Pop. Use `style=ink` for line art. To redraw an existing configuration with its exact parts, call `generateAvatar({ ...parse(saved), version: 2 })`.
+![Six pairs drawn with v2 on the left and v3 on the right](docs/art-3.png)
+
+**Versioning.** The studio starts new portraits at version 3. Saved configurations keep their drawing version. Unversioned SDK, web component and HTTP requests for Pop, Ink and Dots continue to use version 2. For the original seed-only portraits, specify version 1. The four additional styles require version 3 and select it automatically when omitted.
+
+Use `generateAvatar({ ...parse(saved), version: 3 })` to redraw saved parts without rerolling. For HTTP use [a versioned example](https://avatar.dots.to/api/avatar.svg?version=3&style=ink&seed=gallery27). In a shared or copied configuration, styling and motion options are separate.
 
 ## Alive SDK
 
 Open **Alive** in the studio to preview 20 motions on your portrait, choose moods and personalities, set up hover, click and idle reactions, or choreograph a sequence. Start with a preset, rearrange the steps, tune the delay, duration and strength of each motion, and play it once or on a loop. Copy the interactive embed to use the same portrait on another site.
 
-    <dots-avatar seed="fox" family="ink" personality="curious" size="160"></dots-avatar>
+    <dots-avatar seed="fox" version="3" family="ink" personality="curious" size="160"></dots-avatar>
     <script defer src="https://avatar.dots.to/sdk.js"></script>
 
-[Watch a motion sample](docs/alive.gif) · [Read the JavaScript, React and HTML guide](docs/alive.md)
+[Compare the same sequences before and after](docs/alive-2.gif) · [Read the JavaScript, React and HTML guide](docs/alive.md)
 
 ## Run locally
 
@@ -42,6 +54,7 @@ Build with `npm run build`. Run `npm pack` locally and install the resulting tar
 
     const portrait = resolve({
       seed: 'cobalt',
+      version: 3,
       style: 'pop',
       shape: 'rounded',
       features: { hair: 'bob', glasses: 'round', expression: 'happy' },
@@ -57,7 +70,7 @@ Use a unique `id` beginning with a letter for each inline instance in one docume
 - `catalog` lists the IDs by category. `metadata` lists drawing anchors, layers and dependencies. Use `features` to replace individual choices. Expressions include happy, surprised, relaxed, curious and wink. Explicit features take precedence.
 - `palettes` exposes color roles. Supply six hex digits with an optional leading hash. Use `background: 'transparent'` or a solid hex color to override a generated backdrop. Select background artwork under `features.background`.
 - Supported shapes are square, circle and rounded. Sizes range from 16 to 2048 pixels. The vertical offset is an integer from −5 to 5. Animation defaults to off in the library and follows reduced motion when enabled.
-- Both versions hash each category separately and select from ordered pools. Version 2 favors readable expressions and simpler Ink backgrounds. Explicit selections take precedence. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Each serialized configuration records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
+- All versions hash each category separately and select from ordered pools. Versions 2 and 3 favor readable expressions and simpler Ink backgrounds. Explicit selections take precedence. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Each serialized configuration records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
 - Hidden features keep their selections where possible. Closed eyes conceal pupils, closed mouths conceal teeth, hats adapt the hairline, and transparent backgrounds disable patterns. An explicit pattern replaces a generated transparent backdrop with a solid base. An explicit headphone accessory takes precedence over generated headwear. If both conflicting parts are explicit, transparency or headwear wins. Distinct configurations can look identical. No total count is inferred by multiplying the catalog sizes.
 
 ## HTTP images
@@ -101,3 +114,11 @@ On macOS the browser suite uses installed Chrome. Elsewhere install Playwright C
 The portraits, logo and backgrounds use original vector geometry created for this project. The cover is generated from the same renderer. Tiny Supply and Winkfold informed the visual research. Their artwork is not bundled. The interface uses Lucide icons and DM Sans and Space Grotesk from Fontsource. Preserve the licenses provided with those packages.
 
 The owner has not selected a license for the code, source artwork or generated portraits. No additional reuse permission is granted here. Third-party components remain under their respective licenses.
+
+### Reproducing the Art 3 and Alive 2 comparisons
+
+Build the base revision `f2893a9` in a separate checkout with `npm ci && npm run build`. Build this checkout the same way, install Chromium as above and make FFmpeg available on PATH. From this checkout run the following command with the base SDK path.
+
+    node test/compare.mjs /path/to/base/site/sdk.js
+
+The script generates the PNG sheets and animated GIF under docs and a local MP4 under evidence. Both SDKs run on the same browser clock. Matching pairs use the same style, seed, crop, size and cues with automatic motions disabled. The style sheet shows new styles side by side since they had no earlier renderer.
