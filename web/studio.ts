@@ -1,9 +1,13 @@
+import { generateLoop } from "../src/loop.js";
+import { createAvatar, type AvatarController } from "../src/alive.js";
+import { alivePanel } from "./alive.js";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import "./style.css";
 import {
   createElement,
   Smile,
+  Activity,
   Scissors,
   Shirt,
   Sun,
@@ -83,6 +87,7 @@ const categories: Record<string, [typeof Smile, Part[]]> = {
   Style: [Glasses, ["glasses", "hat", "jewelry", "extra"]],
   Outfit: [Shirt, ["shirt"]],
   Backdrop: [Image, ["background", "pattern", "foreground"]],
+  Alive: [Activity, []],
 };
 const names: Partial<Record<Part, string>> = {
   face: "Face shape",
@@ -152,8 +157,9 @@ let state = initial,
   part: Part = "face",
   tone: Color = "skin",
   page = 0;
-let past: Config[] = [],
-  future: Config[] = [];
+type Snapshot = ReturnType<typeof snapshot>;
+const past: Snapshot[] = [],
+  future: Snapshot[] = [];
 const locks = new Set<Part>();
 const colorLocks = new Set<Color>();
 let timer = 0;
@@ -162,18 +168,47 @@ function notify(s: string) {
   clearTimeout(timer);
   timer = window.setTimeout(() => ($("#status").textContent = ""), 2800);
 }
+let player: AvatarController | undefined;
+function toggleMotion() {
+  animated = !animated;
+  render();
+}
+function showEmbed(portrait = state, size = 160) {
+  modal(
+    "Embed avatar",
+    '<p>Paste this HTML into your site. Include the script once per page.</p><pre></pre><button data-a="copycode">' +
+      icon(Copy) +
+      'Copy embed</button><small>Use the element’s controller to trigger motions from JavaScript. <a href="https://github.com/marktopper/avatar.dots.to#alive-sdk" target="_blank">SDK guide ↗</a></small>',
+  );
+  $("pre").textContent = alive.snippet(portrait, size);
+}
+const alive = alivePanel(
+  icon,
+  () => player,
+  () => animated,
+  toggleMotion,
+  showEmbed,
+  remember,
+  () => state,
+);
+function fromHash() {
+  const raw = decodeURIComponent(location.hash.slice(1));
+  const parsed = parse(raw);
+  alive.restore(JSON.parse(raw));
+  return parsed;
+}
 try {
-  if (location.hash) state = parse(decodeURIComponent(location.hash.slice(1)));
+  if (location.hash) state = fromHash();
 } catch {
   notify("Could not open this avatar. Showing Pepper.");
 }
 window.addEventListener("hashchange", () => {
   try {
-    const next = location.hash
-      ? parse(decodeURIComponent(location.hash.slice(1)))
-      : initial;
+    const previous = snapshot();
+    const next = location.hash ? fromHash() : initial;
+    if (!location.hash) alive.restore({});
     dialog.close();
-    commit(next);
+    commit(next, previous);
   } catch {
     notify("Could not open this avatar. Check the link.");
   }
@@ -182,12 +217,25 @@ const url = () =>
   location.origin +
   location.pathname +
   "#" +
-  encodeURIComponent(serialize(state));
+  encodeURIComponent(JSON.stringify({ ...state, ...alive.config }));
 const seed = () => Math.random().toString(36).slice(2, 10);
-function commit(next: Config) {
-  past.push(state);
+function snapshot() {
+  return { state, ...alive.config };
+}
+function restore(entry: Snapshot) {
+  state = entry.state;
+  alive.restore(entry);
+  render();
+}
+function remember(previous: Snapshot = snapshot()) {
+  past.push(previous);
   if (past.length > 80) past.shift();
-  future = [];
+  future.length = 0;
+  $<HTMLButtonElement>("[data-a=undo]").disabled = false;
+  $<HTMLButtonElement>("[data-a=redo]").disabled = true;
+}
+function commit(next: Config, previous: Snapshot = snapshot()) {
+  remember(previous);
   state = resolve(next);
   render();
 }
@@ -251,12 +299,12 @@ const demo: Record<string, Config["style"]> = {
   gallery41: "ink",
 };
 function preview() {
-  $("#preview").innerHTML = svg({
-    ...state,
-    id: "previewArt",
-    size: 512,
-    animated,
-  });
+  player?.destroy();
+  player = undefined;
+  const options = { ...state, id: "previewArt", size: 512 };
+  if (animated)
+    player = createAvatar($("#preview"), { ...options, alive: alive.settings });
+  else $("#preview").innerHTML = svg(options);
   $("#preview").dataset.shape = state.shape;
   $(".tools").innerHTML =
     `<div>${btn("undo", "Undo", Undo2)}${btn("redo", "Redo", Redo2)}</div><div>${btn("motion", animated ? "Pause animation" : "Play animation", animated ? Pause : Play)}${btn("share", "Copy share link", Link2)}</div>`;
@@ -342,6 +390,17 @@ function render() {
         `<button data-a="cat:${k}" aria-pressed="${cat === k}">${icon(img)}${k}</button>`,
     )
     .join("");
+  document
+    .querySelector("main")!
+    .classList.toggle("editing-alive", cat === "Alive");
+  if (cat === "Alive") {
+    alive.draw();
+    if (focused)
+      document
+        .querySelector<HTMLElement>('[data-a="' + focused + '"]')
+        ?.focus({ preventScroll: true });
+    return;
+  }
   $("#sub").innerHTML = categories[cat][1]
     .map(
       (p) =>
@@ -390,7 +449,7 @@ function gallery() {
 function exporting() {
   modal(
     "Download avatar",
-    `<div id="output"></div><div class="between"><label>Size <select id="size">${[64, 128, 256, 512, 1024, 2048].map((n) => `<option ${n === 512 ? "selected" : ""} value="${n}">${n} px</option>`).join("")}</select></label><label><input id="clear" type="checkbox" ${state.features.background === "transparent" ? "checked" : ""}> Transparent</label></div><div class="row formats"><button class="purple" data-a="save:svg">SVG</button><button class="dark" data-a="save:png">PNG</button><button data-a="save:json">JSON</button></div><button data-a="markup">${icon(Copy)}Copy SVG</button><small>PNG captures a still portrait. SVG follows your motion setting.</small>`,
+    `<div id="output"></div><div class="between"><label>Size <select id="size">${[64, 128, 256, 512, 1024, 2048].map((n) => `<option ${n === 512 ? "selected" : ""} value="${n}">${n} px</option>`).join("")}</select></label><label><input id="clear" type="checkbox" ${state.features.background === "transparent" ? "checked" : ""}> Transparent</label></div><div class="row formats"><button class="purple" data-a="save:svg">SVG</button><button class="dark" data-a="save:png">PNG</button><button class="dark" data-a="save:jpg">JPG</button><button data-a="save:json">JSON</button></div><button data-a="markup">${icon(Copy)}Copy SVG</button><small>SVG, PNG and JPG are still portraits. JPG uses white behind transparent areas.</small><div class="between live-exports"><button data-a="save:loop">Looping SVG</button><button data-a="exportEmbed">Interactive embed</button></div><small>Looping SVG blinks and breathes. The embed includes your Alive settings.</small>`,
   );
   output();
 }
@@ -398,7 +457,7 @@ function settings() {
   return {
     ...state,
     size: Number($<HTMLSelectElement>("#size").value),
-    animated,
+    animated: false,
     background: $<HTMLInputElement>("#clear").checked
       ? "transparent"
       : state.features.background === "transparent"
@@ -411,29 +470,39 @@ function output() {
 }
 async function save(kind: string) {
   const o = settings(),
-    png = kind === "png";
+    jpg = kind === "jpg",
+    raster = kind === "png" || jpg;
   let blob =
     kind === "json"
       ? new Blob([serialize(o)], { type: "application/json" })
-      : new Blob([svg({ ...o, animated: !png && animated })], {
+      : new Blob([kind === "loop" ? generateLoop(o) : svg(o)], {
           type: "image/svg+xml",
         });
-  if (png) {
+  if (raster) {
     const img = document.createElement("img");
     img.src = URL.createObjectURL(blob);
     try {
       await img.decode();
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = o.size;
-      canvas.getContext("2d")!.drawImage(img, 0, 0);
+      const ctx = canvas.getContext("2d")!;
+      if (jpg) {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, o.size, o.size);
+      }
+      ctx.drawImage(img, 0, 0);
       blob = await new Promise<Blob>((ok, no) =>
-        canvas.toBlob((b) => (b ? ok(b) : no())),
+        canvas.toBlob(
+          (b) => (b ? ok(b) : no()),
+          jpg ? "image/jpeg" : "image/png",
+          0.94,
+        ),
       );
     } finally {
       URL.revokeObjectURL(img.src);
     }
   }
-  download(blob, kind);
+  download(blob, kind === "loop" ? "animated.svg" : kind);
 }
 function download(blob: Blob, kind: string) {
   const a = document.createElement("a");
@@ -492,10 +561,18 @@ document.addEventListener("click", async (event) => {
       page++;
       gallery();
       break;
+    case "exportEmbed": {
+      const options = settings();
+      showEmbed(resolve(options), options.size);
+      break;
+    }
+    case "embed":
+      showEmbed();
+      break;
     case "developers":
       modal(
         "Developers",
-        '<p>Recreate this portrait with the TypeScript library.</p><pre></pre><button data-a="copycode">' +
+        '<button data-a="embed">Copy interactive HTML embed ↗</button><p>Recreate this portrait with the TypeScript library.</p><pre></pre><button data-a="copycode">' +
           icon(Copy) +
           'Copy example</button><p><a href="/api/avatar.svg?config=' +
           encodeURIComponent(serialize(state)) +
@@ -511,6 +588,10 @@ document.addEventListener("click", async (event) => {
       break;
     case "cat":
       cat = v;
+      if (v === "Alive") {
+        render();
+        break;
+      }
       choose(categories[v][1][0]);
       $(".grid").scrollTop = 0;
       break;
@@ -559,25 +640,25 @@ document.addEventListener("click", async (event) => {
     case "reset":
       locks.clear();
       colorLocks.clear();
-      commit(initial);
+      remember();
+      alive.restore({});
+      state = initial;
+      render();
       break;
     case "undo":
       if (past.length) {
-        future.push(state);
-        state = past.pop()!;
-        render();
+        future.push(snapshot());
+        restore(past.pop()!);
       }
       break;
     case "redo":
       if (future.length) {
-        past.push(state);
-        state = future.pop()!;
-        render();
+        past.push(snapshot());
+        restore(future.pop()!);
       }
       break;
     case "motion":
-      animated = !animated;
-      render();
+      toggleMotion();
       break;
     case "position":
       modal(
@@ -623,7 +704,7 @@ function adjust() {
 }
 document.addEventListener("input", (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.type === "range") adjust();
+  if (el.type === "range" && dialog.contains(el)) adjust();
 });
 document.addEventListener("change", (e) => {
   const el = e.target as HTMLInputElement;

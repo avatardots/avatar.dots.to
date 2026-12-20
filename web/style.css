@@ -610,3 +610,344 @@ dialog small {
     animation: none !important;
   }
 }
+
+.alive-panel {
+  font-size: 14px;
+}
+.alive-body {
+  min-height: 420px;
+  padding: 4px 0 18px;
+}
+.alive-body h3 {
+  font-size: 17px;
+  margin: 20px 0 12px;
+}
+.alive-body h2 {
+  margin-top: 8px;
+}
+.alive-body p {
+  color: #625e67;
+  line-height: 1.55;
+  margin: 5px 0 18px;
+}
+.alive-pair,
+.seq {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 14px;
+}
+.alive-body label {
+  display: grid;
+  gap: 7px;
+  color: #625e67;
+  font-size: 13px;
+  font-weight: 650;
+}
+.alive-body select {
+  width: 100%;
+  padding: 11px 9px;
+  border: 1px solid #dedbe2;
+  border-radius: 12px;
+  color: #242127;
+  background: white;
+  font-size: 15px;
+}
+.moves,
+.auto-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.moves button,
+.auto-list button,
+.steps button,
+.seq button {
+  background: #f7f6f3;
+  padding: 10px 3px;
+  border-radius: 13px;
+  font-size: 13px;
+  min-height: 44px;
+}
+.moves button {
+  flex-direction: column;
+  min-height: 78px;
+  padding: 4px 1px 9px;
+  gap: 4px;
+  line-height: 1.1;
+}
+.moves button svg {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+@media (min-width: 1100px) {
+  .moves {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.moves button:hover,
+.moves button:focus-visible,
+.steps button:hover,
+.auto-list button[aria-pressed="true"],
+.seq button {
+  background: #eee9ff;
+  color: #5835c2;
+}
+.moves button:active {
+  background: #e2d7ff;
+}
+.auto-list button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px #7f5de5;
+}
+.auto-list {
+  margin-bottom: 20px;
+}
+.alive-body .meter {
+  display: grid;
+  grid-template-columns: 82px 1fr 46px;
+  align-items: center;
+  margin-top: 12px;
+  min-height: 30px;
+}
+.meter output {
+  text-align: right;
+  color: #29232d;
+}
+.alive-body input {
+  accent-color: #6941dd;
+  min-width: 0;
+}
+.alive-body .track {
+  display: flex;
+  align-items: center;
+  margin: 25px 0 4px;
+  color: #272330;
+  font-size: 15px;
+}
+.track input {
+  width: 18px;
+  height: 18px;
+}
+.seq {
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+.steps button {
+  padding: 8px 12px;
+  min-height: 36px;
+}
+.steps button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px #7653de;
+  color: #5732bf;
+  background: #f4f0ff;
+}
+.cue-status {
+  min-height: 22px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #5835c2;
+}
+.steps button.waiting {
+  outline: 1.5px dashed #6941dd;
+  outline-offset: -2px;
+  box-shadow: none;
+  background: #eee9ff;
+  color: #5835c2;
+}
+.steps button.waiting:focus-visible {
+  outline-offset: 2px;
+  outline-style: solid;
+}
+.steps button.playing {
+  background: #6941dd;
+  color: white;
+}
+.timing {
+  background: #f7f6f3;
+  padding: 6px 14px 14px;
+  border-radius: 16px;
+}
+.step-actions,
+.transport {
+  display: flex;
+  align-items: center;
+}
+.step-actions button,
+.transport button[aria-label] {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.step-actions button:enabled:hover,
+.transport button[aria-label] {
+  background: white;
+}
+.transport {
+  margin: 18px 0 10px;
+  gap: 6px;
+}
+.transport .track {
+  margin: 0 0 0 auto;
+}
+.transport button[aria-label] {
+  border: 1px solid #e8e4ed;
+}
+.transport button.dark {
+  padding: 10px 14px;
+}
+.alive-body progress {
+  border: 0;
+  display: block;
+  width: 100%;
+  height: 5px;
+  border-radius: 6px;
+  overflow: hidden;
+  accent-color: #6941dd;
+}
+.alive-body progress::-webkit-progress-bar {
+  background: #eeeaf6;
+}
+.alive-body progress::-webkit-progress-value {
+  background: #6941dd;
+}
+.presets {
+  display: grid;
+  gap: 8px;
+}
+.presets button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  padding: 13px 15px;
+  gap: 4px;
+  border-radius: 14px;
+  background: #f7f6f3;
+  font-weight: 500;
+  font-size: 13px;
+}
+.presets strong {
+  font-size: 15px;
+}
+.presets button:hover {
+  background: #eee9ff;
+}
+@media (max-width: 400px) {
+  .step-actions button {
+    width: 34px;
+  }
+  .timing {
+    padding-inline: 9px;
+  }
+  .transport button.dark {
+    padding-inline: 9px;
+  }
+  .moves button svg {
+    width: 52px;
+    height: 52px;
+  }
+}
+.motion-note {
+  color: #523e8a;
+  background: #f4f0ff;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+}
+.live-exports {
+  border-top: 1px solid #eee;
+  margin-top: 20px;
+  padding-top: 16px;
+  font-size: 14px;
+  color: #5733bb;
+}
+.live-exports button {
+  min-height: 36px;
+}
+dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 980px) {
+  .moves,
+  .auto-list {
+    gap: 6px;
+  }
+  .moves button,
+  .auto-list button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .editing-alive #preview {
+    position: sticky;
+    top: 6px;
+    z-index: 2;
+    width: min(78%, 31vh);
+    box-shadow: 0 3px 16px #21193415;
+  }
+  .editing-alive .tools {
+    z-index: 3;
+  }
+  .alive-panel .settings .purple {
+    padding: 12px;
+  }
+  .alive-body {
+    min-height: 0;
+  }
+  .alive-body select {
+    font-size: 14px;
+    padding: 10px 4px;
+  }
+  .moves button {
+    min-height: 61px;
+  }
+  .formats {
+    flex-wrap: wrap;
+  }
+  .formats button {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 400px) {
+  #tabs button {
+    font-size: 10px;
+    min-width: 0;
+  }
+  #tabs svg {
+    width: 20px;
+  }
+  #sub button {
+    padding: 7px;
+    font-size: 11px;
+  }
+  .moves button,
+  .auto-list button {
+    font-size: 11px;
+  }
+  .live-exports {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 355px) {
+  .editing-alive #sub {
+    gap: 3px;
+    justify-content: space-between;
+  }
+  .editing-alive #sub button {
+    padding: 8px 4px;
+    font-size: 10px;
+  }
+  .moves button {
+    justify-content: start;
+  }
+}
