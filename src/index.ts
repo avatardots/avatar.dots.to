@@ -1,3 +1,4 @@
+import { fringes, lengths, reflections } from "./hair.js";
 import {
   catalog,
   check,
@@ -35,25 +36,27 @@ const rect = (
   stroke = 0,
 ) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" stroke-width="${stroke}"/>`;
-const white = "#fffdf6",
-  pink = "#fc766d",
-  red = "#a93046";
+
 const star = "M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z";
 const heart = "M0 7Q-12 -1 -6 -5Q-3 -8 0 -4Q4 -9 7 -5Q11 -1 0 7Z";
 const bolt = "M2 -9L-6 2H-1L-3 10L7 -3H2Z";
 export function generateAvatar(o: Options = {}) {
-  const { features: f, colors: c, style, shape, offset } = resolve(o),
+  const { version, features: f, colors: c, style, shape, offset } = resolve(o),
     i = (key: Part) => catalog[key].indexOf(f[key]);
   const size = o.size ?? 256,
     id = o.id ?? "av";
   check(Number.isInteger(size) && size >= 16 && size <= 2048, "size");
   check(/^[A-Za-z][A-Za-z0-9_-]{0,60}$/.test(id), "id");
-  const ink = style === "ink",
+  const modern = version === 2,
+    ink = style === "ink",
+    mono = modern && ink,
+    white = mono ? "#ffffff" : "#fffdf6",
+    pink = mono ? "#bcbcbc" : "#fc766d",
     dots = style === "dots",
-    K = ink ? "#171619" : "#" + c.ink,
+    K = mono ? "#101010" : ink ? "#171619" : "#" + c.ink,
     S = ink ? white : "#" + c.skin,
     H = ink ? K : "#" + c.hair,
-    A = ink ? "#4262ed" : "#" + c.accent,
+    A = mono ? "#757575" : ink ? "#4262ed" : "#" + c.accent,
     T = ink ? K : "#" + c.shirt,
     B = "#" + c.background;
   const line = (d: string, w = 2) => p(d, "none", w);
@@ -85,15 +88,20 @@ export function generateAvatar(o: Options = {}) {
     [62, 64, 42, 49],
     [66, 67, 48, 39],
   ][j];
-  const face = `M0 -${h} C${w * 0.8} -${h} ${w} -42 ${w} -5 C${a} 36 ${b} ${h} 0 ${h} C-${b} ${h} -${a} 36 -${w} -5 C-${w} -42 -${w * 0.8} -${h} 0 -${h}Z`;
+  // Fuller temples, a cheek break and a short, flatter chin.
+  const cheek = Math.round((w + a) / 2);
+  const chin = Math.round(b * 0.8);
+  const face = modern
+    ? `M0 -${h}C${w * 0.84} -${h} ${w} -44 ${w} -6Q${w} 13 ${cheek} 27C${a} 47 ${chin} ${h} 0 ${h}C-${chin} ${h} -${a} 47 -${cheek} 27Q-${w} 13 -${w} -6C-${w} -44 -${w * 0.84} -${h} 0 -${h}Z`
+    : `M0 -${h} C${w * 0.8} -${h} ${w} -42 ${w} -5 C${a} 36 ${b} ${h} 0 ${h} C-${b} ${h} -${a} 36 -${w} -5 C-${w} -42 -${w * 0.8} -${h} 0 -${h}Z`;
   const silhouette = dots
     ? rect(-w, -h, 2 * w, 2 * h, 15 + j * 2, S, 3)
-    : p(face, S, ink ? 2 : 3);
+    : p(face, S, modern ? 2.45 : ink ? 2 : 3);
   const head = at(120, 121, silhouette);
   // A clipPath must contain the transformed geometry directly.
   define("head", silhouette.replace(" ", ' transform="translate(120 121)" '));
   const eyeY = 121 + offset,
-    gap = Math.round(w * 0.43);
+    gap = Math.round(w * (modern ? 0.39 : 0.43));
   const ear = i("ears"),
     ex = 122 - w,
     ey = 131;
@@ -183,6 +191,55 @@ export function generateAvatar(o: Options = {}) {
                 : "M-10 2Q0 -11 10 2",
         3.5,
       );
+    if (modern && !dots) {
+      // Both pupils stay on the local optical axis, even for asymmetric lids.
+      // Keep expression in the lids instead of changing the direction of gaze.
+      const lid = [
+        "",
+        "M-9 -6Q0 -14 9 -6",
+        "M-12 0Q-1 -13 12 0",
+        "M-11 -3L10 -1",
+        "",
+        "M-8 -7Q0 -11 8 -6",
+        "M-11 0H11",
+        "M-9 2Q0 14 9 2",
+        "",
+        "M-11 0Q0 -6 11 0",
+        "M-9 -4Q0 -12 9 -4M-5 7Q0 9 5 7",
+        "M-12 -7Q0 -18 12 -7",
+        "M-11 -4Q0 -8 11 -4",
+        "M-11 -3Q4 -13 11 2",
+        "M-16 -9Q-9 -4 -4 -6Q6 -8 11 1",
+        "",
+        "M-12 -7L12 1",
+        "",
+        "",
+        "M-10 -3Q-7 -12 4 -11",
+        "",
+        "M-12 0Q-3 -12 10 -3",
+        "M-12 -5H12",
+        "M-12 -1L8 -8",
+        "M-12 -4Q-1 -15 12 0",
+        "M-13 0Q0 -15 12 2M-11 -3L-16 -9M-6 -6L-8 -13M0 -7L0 -14",
+        "",
+        "M-10 -5Q-4 -14 7 -9",
+        "M-13 -1Q0 -6 12 2M-9 7Q0 12 6 8",
+        "",
+      ][q];
+      define("eye" + side, p(eyeShape, K));
+      const iris =
+        e(0, 0, 7, 9, "#" + c.iris) +
+        e(0, 0, 5.6, 7, K) +
+        scale(ink ? 0.6 : 0.82, ink ? 0.6 : 0.82, pupil);
+      return (
+        (ink ? "" : p(eyeShape, white, 1.7)) +
+        clip(
+          "eye" + side,
+          ink && f.eyes === "tall" ? scale(0.86, 1.35, iris) : iris,
+        ) +
+        line(lid, 3)
+      );
+    }
     if (dots) return e(0, 0, 4 + (q % 3), 6 + (q % 5), K);
     define("eye" + side, p(eyeShape, K));
     return (
@@ -236,14 +293,26 @@ export function generateAvatar(o: Options = {}) {
         scale(
           -s,
           1,
-          (s === 1 && f.marks === "patch" ? "" : motion("blink", eye(s))) +
+          (s === 1 && f.marks === "patch"
+            ? ""
+            : motion(
+                "blink",
+                modern
+                  ? scale(
+                      dots ? 0.9 : ink ? 0.59 : 0.77,
+                      dots ? 0.9 : ink ? 0.67 : 0.76,
+                      eye(s),
+                    )
+                  : eye(s),
+              )) +
             at(
               0,
-              -20 - (q === 27 && s === 1 ? 6 : 0),
+              -(modern ? 17 : 20) - (q === 27 && s === 1 ? 6 : 0),
               p(
                 brow,
                 [10, 12].includes(i("brows")) ? K : "none",
-                [3, 4, 6, 3, 3, 2, 4, 1.5][i("brows") % 8],
+                (modern ? 0.78 : 1) *
+                  [3, 4, 6, 3, 3, 2, 4, 1.5][i("brows") % 8],
               ),
             ),
         ),
@@ -252,17 +321,17 @@ export function generateAvatar(o: Options = {}) {
     .join("");
   const nose = at(
     120,
-    141 + offset,
+    (modern ? 140 : 141) + offset,
     dots
       ? dot(0, 0, 2, K)
       : line(
           [
-            "M0 -11Q-9 2 -3 3L3 3",
+            modern ? "M1 -13C0 -9 -7 -1 -5 1Q-4 3 3 3" : "M0 -11Q-9 2 -3 3L3 3",
             "M-5 0Q0 5 5 0",
             "M1 -10L-6 2H4",
             "M0 -10Q8 5 -3 2",
             "M-5 1A5 4 0 1 1 4 2",
-            "M-2 -15L-4 0Q0 5 4 1",
+            modern ? "M-2 -18L-5 1Q-1 5 5 2" : "M-2 -15L-4 0Q0 5 4 1",
             "M0 -7L5 2L0 4",
             "M-4 -2L3 3H-4Z",
             "M-3 1h.1M3 1h.1",
@@ -333,8 +402,8 @@ export function generateAvatar(o: Options = {}) {
     120,
     158 + offset,
     scale(
-      1,
-      h < 62 ? 0.76 : 1,
+      modern ? 0.88 : 1,
+      (modern ? 0.82 : 1) * (h < 62 ? 0.76 : 1),
       open
         ? p(d, K, 3) + clip("mouth", e(2, 12, 11, 6, pink) + teeth)
         : p(d, [8, 14, 22].includes(m) ? K : "none", 2.8),
@@ -343,10 +412,12 @@ export function generateAvatar(o: Options = {}) {
   const mr = i("marks");
   const blush = pair(
     at(
-      85,
+      modern ? 120 - Math.round(w * 0.56) : 85,
       139 + offset,
       [
-        e(0, 0, 9, 5, pink),
+        mono
+          ? line("M-6 2L-3 -2M-1 2L2 -2M4 2L7 -2", 1.3)
+          : e(0, 0, 9, 5, pink),
         dot(-4, -2, 1.3, K) + dot(2, 2, 1.2, K) + dot(6, -2, 1, K),
         "",
         "",
@@ -354,13 +425,14 @@ export function generateAvatar(o: Options = {}) {
         p(star, A),
         line("M-4 3L0 -4M1 3L5 -4"),
         p(heart, pink),
-        scale(0.6, 0.6, p(star, white)) + dot(8, -5, 2, white),
+        scale(0.6, 0.6, p(star, mono ? K : white)) +
+          dot(8, -5, 2, mono ? K : white),
         dot(0, 0, 4, A),
         "",
         "",
         line("M9 10Q6 13 8 15"),
         dot(0, 0, 4, A) + radial(8, line("M0 6V7", 1)),
-        p("M0 -6Q-8 6 0 6T0 -6", "#70c6fe"),
+        p("M0 -6Q-8 6 0 6T0 -6", mono ? A : "#70c6fe"),
         rect(-10, -3, 19, 6, 3, A),
         "",
         seq(7, (n) => dot(n * 3 - 9, (n * n) % 7, 1, pink)),
@@ -394,7 +466,7 @@ export function generateAvatar(o: Options = {}) {
     );
   const g = i("glasses");
   const lens = [
-    e(0, 0, 21, 21, "none"),
+    modern ? e(0, 0, 20, 20, "none", 2.8) : e(0, 0, 21, 21, "none"),
     rect(-22, -17, 44, 34, 6, "none"),
     "M-25 -18L19 -11Q21 23 -10 14Z",
     "M-19 -11Q-6 -20 16 -12Q28 4 -9 18Q-25 18 -19 -11Z",
@@ -403,7 +475,9 @@ export function generateAvatar(o: Options = {}) {
     e(0, 0, 19, 16, "none"),
     "M-12 -17H12L20 -8V9L12 17H-12L-20 8V-8Z",
     "M-22 -13Q0 -23 20 -12Q20 16 0 16T-22 -13Z",
-    "M-18 2H18Q0 30 -18 2Z",
+    modern
+      ? "M-21 -4L-18 11H18L21 -1M18 11Q0 37 -18 11"
+      : "M-18 2H18Q0 30 -18 2Z",
     "M-23 -17Q0 -17 18 -6Q22 18 -5 16Q-22 16 -23 -17Z",
     rect(-21, -7, 42, 16, 6, "none"),
     heart,
@@ -441,13 +515,25 @@ export function generateAvatar(o: Options = {}) {
           at(
             120 - gap,
             eyeY,
-            scale((gap - 4) / 22, 1, frame + line("M-21 -4L-34 -8", 3)),
+            scale(
+              (gap - 4) / 22,
+              modern ? 0.83 : 1,
+              frame +
+                (modern
+                  ? line(`M-21 -4L${((gap - w - 2) * 22) / (gap - 4)} -1`, 2.5)
+                  : line("M-21 -4L-34 -8", 3)),
+            ),
           ),
-        ) + at(120, eyeY, line("M-6 0Q0 -5 6 0", 3));
+        ) +
+        at(
+          120,
+          eyeY,
+          modern ? line("M-6 -1Q0 -6 6 -1", 2.4) : line("M-6 0Q0 -5 6 0", 3),
+        );
 
   const r = i("hair"),
     hat = i("hat");
-  const hair = (d: string) => p(d, H, 3);
+  const hair = (d: string) => p(d, H, modern ? 2.3 : 3);
   const puff = (x: number, y: number, R: number) =>
     at(x, y, radial(9, dot(0, -R * 0.69, R * 0.45, H)) + dot(0, 0, R * 0.8, H));
   const locks = (n: number, len: number, width: number) =>
@@ -462,40 +548,80 @@ export function generateAvatar(o: Options = {}) {
         ),
       ),
     );
+  const plait = (count: number) =>
+    seq(count, (k) =>
+      at(
+        k % 2 ? 3 : 0,
+        k * 11,
+        hair("M0 -7Q19 -4 5 13L0 19L-5 13Q-18 -4 0 -7Z") +
+          (ink
+            ? p(
+                k % 2 ? "M-9 0Q-7 6 3 10Q-9 7 -9 0" : "M9 0Q7 6 -3 10Q9 7 9 0",
+                white,
+              )
+            : ""),
+      ),
+    );
   const back =
-    (
-      {
-        1: rect(47, 45, 146, 153, 39, H, 3),
-        4: puff(120, 98, 91),
-        7: at(177, 96, hair("M-16 -23Q47 -52 28 30T42 87Q-14 112 -14 23Z")),
-        8: locks(2, 112, 11),
-        9: e(120, 45, 37, 29, H, 3),
-        12: pair(seq(6, (k) => dot(59 - (k % 2) * 7, 74 + k * 23, 26, H))),
-        13: locks(4, 97, 8),
-        15: pair(e(65, 53, 29, 28, H, 3)),
-        20: pair(p("M68 57Q31 87 51 130L42 169L60 161L62 180L90 142Z", H, 3)),
-        23: puff(134, 53, 42),
-        25: dot(120, 33, 21, H),
-        27: pair(seq(8, (k) => e(64 - (k % 2) * 10, 66 + k * 18, 27, 28, H))),
-        28: pair(e(46, 149, 18, 53, H, 3)),
-        29: locks(5, 73, 6),
-        30: rect(46, 54, 148, 126, 56, H, 3),
-        34: pair(puff(57, 92, 42)),
-        38: hair("M60 66Q30 120 48 216Q99 182 181 219L177 70Z"),
-        39: rect(54, 48, 132, 174, 31, H, 3),
-        41: puff(120, 90, 78),
-        42: pair(seq(7, (k) => e(52 + 6 * (k % 2), 78 + k * 18, 13, 16, H, 2))),
-        43: pair(puff(50, 70, 34)),
-        44: puff(102, 49, 32),
-        46: pair(hair("M69 68Q60 163 29 159Q55 188 85 155Z")),
-        47: pair(e(62, 119, 19, 66, H)),
-        49: at(
-          180,
-          88,
-          seq(9, (k) => e((k % 2) * 7, k * 14, 13, 12, H, 2)),
-        ),
-      } as Record<number, string>
-    )[r] ?? "";
+    modern && r === 8
+      ? pair(at(49, 87, plait(11)))
+      : modern && r === 49
+        ? at(182, 86, plait(11))
+        : modern && r === 28
+          ? pair(
+              hair(
+                "M61 94C8 74 42 167 20 189Q50 200 56 152L53 177Q66 167 61 94Z",
+              ),
+            )
+          : modern && lengths[f.hair]
+            ? hair(lengths[f.hair])
+            : ((
+                {
+                  1: rect(47, 45, 146, 153, 39, H, 3),
+                  4: puff(120, 98, 91),
+                  7: at(
+                    177,
+                    96,
+                    hair("M-16 -23Q47 -52 28 30T42 87Q-14 112 -14 23Z"),
+                  ),
+                  8: locks(2, 112, 11),
+                  9: e(120, 45, 37, 29, H, 3),
+                  12: pair(
+                    seq(6, (k) => dot(59 - (k % 2) * 7, 74 + k * 23, 26, H)),
+                  ),
+                  13: locks(4, 97, 8),
+                  15: pair(e(65, 53, 29, 28, H, 3)),
+                  20: pair(
+                    p("M68 57Q31 87 51 130L42 169L60 161L62 180L90 142Z", H, 3),
+                  ),
+                  23: puff(134, 53, 42),
+                  25: dot(120, 33, 21, H),
+                  27: pair(
+                    seq(8, (k) => e(64 - (k % 2) * 10, 66 + k * 18, 27, 28, H)),
+                  ),
+                  28: pair(e(46, 149, 18, 53, H, 3)),
+                  29: locks(5, 73, 6),
+                  30: rect(46, 54, 148, 126, 56, H, 3),
+                  34: pair(puff(57, 92, 42)),
+                  38: hair("M60 66Q30 120 48 216Q99 182 181 219L177 70Z"),
+                  39: rect(54, 48, 132, 174, 31, H, 3),
+                  41: puff(120, 90, 78),
+                  42: pair(
+                    seq(7, (k) =>
+                      e(52 + 6 * (k % 2), 78 + k * 18, 13, 16, H, 2),
+                    ),
+                  ),
+                  43: pair(puff(50, 70, 34)),
+                  44: puff(102, 49, 32),
+                  46: pair(hair("M69 68Q60 163 29 159Q55 188 85 155Z")),
+                  47: pair(e(62, 119, 19, 66, H)),
+                  49: at(
+                    180,
+                    88,
+                    seq(9, (k) => e((k % 2) * 7, k * 14, 13, 12, H, 2)),
+                  ),
+                } as Record<number, string>
+              )[r] ?? "");
   const cap = "M58 123C35 14 207 8 182 124L172 94";
   const bangs = [
     "M58 119Q35 62 91 45Q170 13 187 86L181 122L164 92Q152 98 144 81Q116 101 105 81Q73 104 70 88Z",
@@ -551,22 +677,26 @@ export function generateAvatar(o: Options = {}) {
     "",
   ][r];
   const curly = [0, 4, 12, 16, 18, 21, 22, 29, 41, 42].includes(r);
-  const crown =
-    hair(bangs) +
-    (curly
-      ? seq([0, 4, 41].includes(r) ? 8 : 13, (k) => {
-          const t = (k * Math.PI) / ([0, 4, 41].includes(r) ? 7 : 12),
-            R = [22, 14, 9, 16, 12][r % 5];
-          return e(
-            120 + Math.cos(t) * 60,
-            87 - Math.sin(t) * (r === 4 ? 43 : 37) + Math.sin(k * 21) * 5,
-            R,
-            R + 3,
-            H,
-            1.6,
-          );
-        })
-      : "");
+  const crown = modern
+    ? hair(fringes[f.hair]) +
+      (reflections[f.hair]
+        ? `<g opacity="${ink ? 0.88 : 0.48}">${p(reflections[f.hair], white)}</g>`
+        : "")
+    : hair(bangs) +
+      (curly
+        ? seq([0, 4, 41].includes(r) ? 8 : 13, (k) => {
+            const t = (k * Math.PI) / ([0, 4, 41].includes(r) ? 7 : 12),
+              R = [22, 14, 9, 16, 12][r % 5];
+            return e(
+              120 + Math.cos(t) * 60,
+              87 - Math.sin(t) * (r === 4 ? 43 : 37) + Math.sin(k * 21) * 5,
+              R,
+              R + 3,
+              H,
+              1.6,
+            );
+          })
+        : "");
   const sheen = `<g opacity=".23" stroke="white">${curly ? seq(6, (l) => at(59 + l * 21, 70 - 32 * Math.sin(l * 0.62), line("M-5 5Q-4 -5 5 -4", 2.4))) : [5, 26, 32, 35, 36, 40, 50].includes(r) ? "" : line("M76 71Q87 55 113 51M80 76Q88 67 95 65", 2.5)}</g>`;
   const fit = (body: string) =>
     at(120, 121, scale(w / 60, h / 67, at(-120, -121, body)));
@@ -581,7 +711,9 @@ export function generateAvatar(o: Options = {}) {
               "Q144 104 86 82L68 93Z",
             ][r % 3],
         )
-      : crown + sheen,
+      : modern
+        ? crown
+        : crown + sheen,
   );
   const beard = i("beard");
   const stache = [
@@ -597,7 +729,9 @@ export function generateAvatar(o: Options = {}) {
     "",
     "",
     "",
-    "M-20 8Q-21 -10 0 -3Q22 -10 20 8Q0 0 -20 8",
+    modern
+      ? "M-22 8Q-19 -9 -1 -3L0 1L1 -3Q19 -9 22 8Q13 3 0 3Q-13 3 -22 8"
+      : "M-20 8Q-21 -10 0 -3Q22 -10 20 8Q0 0 -20 8",
     "M-17 18V2Q0 -13 17 2V18L12 12V3H-12V12Z",
     "M-15 0Q-7 -6 -2 -1Q6 -6 15 0L4 -1Z",
     "M-13 3Q-7 -7 0 -2Q7 -7 13 3L0 0Z",
@@ -630,7 +764,11 @@ export function generateAvatar(o: Options = {}) {
     } as Record<number, string>
   )[beard];
   const facial =
-    at(120, 151 + offset, p(stache, H, 1)) +
+    at(
+      120,
+      (modern ? 150 : 151) + offset,
+      modern ? scale(1, 0.72, p(stache, H, 1)) : p(stache, H, 1),
+    ) +
     (beard === 8
       ? clip(
           "head",
@@ -672,6 +810,8 @@ export function generateAvatar(o: Options = {}) {
       ][i("jewelry")],
     ),
   );
+  const clothingLine = (d: string, width: number) =>
+    `<g stroke="${white}">${line(d, width)}</g>`;
   const headphones =
     line("M44 121C28 4 212 4 196 121", 9) +
     pair(rect(37, 103, 23, 48, 9, A, 3) + rect(34, 112, 11, 30, 5, T, 3));
@@ -706,11 +846,14 @@ export function generateAvatar(o: Options = {}) {
     ),
     p("M61 79Q18 14 120 29Q222 14 179 79Z", white, 3) +
       rect(56, 67, 128, 16, 6, T, 3),
-    line("M69 69Q120 28 171 69", 5) +
+    (mono
+      ? clothingLine("M69 69Q120 28 171 69", 4)
+      : line("M69 69Q120 28 171 69", 5)) +
       seq(5, (n) =>
         at(80 + n * 20, 54 - Math.sin(n * 0.78) * 13, p(star, A, 2)),
       ),
-    line("M53 99Q119 9 187 99", 13),
+    line("M53 99Q119 9 187 99", 13) +
+      (mono ? clothingLine("M53 99Q119 9 187 99", 9) : ""),
     capart("M53 96Q25 23 117 22Q211 23 186 96Q125 67 53 96") +
       line("M71 37L126 79L171 38"),
     capart("M41 94Q55 18 115 18Q185 18 199 97Q121 63 41 94") +
@@ -727,14 +870,26 @@ export function generateAvatar(o: Options = {}) {
   ][hat];
   const neck = i("neck"),
     nw = [23, 32, 17, 28, 30, 20, 25, 24][neck];
-  const trunk =
-    p(
-      `M${120 - nw} 154V${[194, 191, 201, 187, 190, 207, 192, 198][neck]} L70 222Q120 ${[240, 221, 233, 210, 239, 226, 217, 243][neck]} 170 222L${120 + nw} 193V154Z`,
-      S,
-      3,
-    ) + p(`M${121 - nw} 165H${119 + nw}V183L${121 - nw} 200Z`, K);
+  const width = Math.round(nw * 0.7);
+  const trunk = modern
+    ? p(
+        `M${120 - width} 138Q${122 - width} 188 96 195L79 203Q119 237 161 203L144 195Q${118 + width} 188 ${120 + width} 138Z`,
+        S,
+        2.2,
+      ) +
+      p(
+        `M${120 - width} 152H${120 + width}L${119 + width} 172Q119 174 ${119 - width} 190Z`,
+        K,
+      )
+    : p(
+        `M${120 - nw} 154V${[194, 191, 201, 187, 190, 207, 192, 198][neck]} L70 222Q120 ${[240, 221, 233, 210, 239, 226, 217, 243][neck]} 170 222L${120 + nw} 193V154Z`,
+        S,
+        3,
+      ) + p(`M${121 - nw} 165H${119 + nw}V183L${121 - nw} 200Z`, K);
   const body = p(
-    "M26 246Q36 204 91 196Q120 227 149 196Q204 204 214 246Z",
+    modern
+      ? "M14 246C24 208 58 207 92 194C99 211 137 216 148 194C187 209 215 204 226 246Z"
+      : "M26 246Q36 204 91 196Q120 227 149 196Q204 204 214 246Z",
     T,
     3,
   );
@@ -749,15 +904,20 @@ export function generateAvatar(o: Options = {}) {
   );
   const bowtie =
     p("M120 216L99 205V229L120 216L141 205V229Z", A, 2) + dot(120, 216, 5, K);
-  const wardrobe = [
+  const wardrobeArt = [
     hoodie,
     line("M87 199Q120 235 153 199", 4),
     clip("shirt", stripes),
-    collar + line("M120 212V226"),
-    pair(p("M66 204L91 196L120 240L74 228L86 219Z", K)),
+    collar +
+      (mono
+        ? clothingLine("M120 212V226", 2) + dot(125, 219, 1.7, white)
+        : line("M120 212V226")),
+    pair(p("M66 204L91 196L120 240L74 228L86 219Z", K, mono ? 2 : 0)),
     pair(p("M60 209Q57 233 76 241H40Z", S, 2)),
     rect(87, 190, 66, 28, 8, T, 3),
-    zip + dot(126, 218, 2, K) + dot(126, 231, 2, K),
+    zip +
+      dot(126, 218, 2, mono ? white : K) +
+      dot(126, 231, 2, mono ? white : K),
     pair(rect(76, 201, 13, 39, 4, A, 2) + dot(82, 218, 4, K)) +
       rect(74, 221, 92, 24, 3, A, 2),
     pair(p("M74 202L120 231L95 198Z", white, 2)),
@@ -786,6 +946,25 @@ export function generateAvatar(o: Options = {}) {
     pair(line("M87 200L115 240", 6)) + dot(120, 233, 3, white),
     line("M91 196Q119 251 149 196") + dot(120, 224, 6, A),
   ][i("shirt")];
+  // Separate garment seams and pins from a solid black shirt.
+  const clothing = (art: string) =>
+    mono ? `<g stroke="${white}">${art}</g>` : art;
+  const seams = modern
+    ? clip(
+        "shirt",
+        pair(
+          p(
+            "M42 220Q52 228 54 242L51 242Q50 230 42 220M47 217L57 229Q55 222 47 217",
+            ink ? white : K,
+          ),
+        ),
+      )
+    : "";
+  const wardrobe =
+    seams +
+    ([3, 5, 9, 12, 17].includes(i("shirt"))
+      ? wardrobeArt
+      : clothing(wardrobeArt));
   const extra = i("extra");
   const accessory = [
     e(0, 0, 7, 7, A, 2),
@@ -802,7 +981,7 @@ export function generateAvatar(o: Options = {}) {
     p("M-6 10V-9H6V10L0 4Z", A),
     "",
     "",
-    p("M-5 6Q-10 -6 8 -8Q8 6 -5 6", "#7bc566", 1),
+    p("M-5 6Q-10 -6 8 -8Q8 6 -5 6", mono ? A : "#7bc566", 1),
     "",
     "",
     "",
@@ -909,7 +1088,7 @@ export function generateAvatar(o: Options = {}) {
     flower,
     line("M-6 7V-7H6", 4),
     dot(0, 0, 5, white) + line("M3 -4L10 -12M6 1L12 -7"),
-    p("M0 -8Q-12 8 0 8T0 -8", "#75bcf2", 2),
+    p("M0 -8Q-12 8 0 8T0 -8", mono ? A : "#75bcf2", 2),
     dot(-4, 5, 4, K) + line("M0 5V-9L7 -7", 3),
     e(0, 0, 8, 8, white, 2) + dot(2, -2, 2, A),
     "",
@@ -925,10 +1104,16 @@ export function generateAvatar(o: Options = {}) {
       : rect(0, 0, 240, 240, shape === "square" ? 0 : 46, K),
   );
   const anim = o.animated
-    ? `<style>@media(prefers-reduced-motion:no-preference){.${id}-blink{transform-box:fill-box;transform-origin:center;animation:${id}B 5s infinite}.${id}-nod{transform-origin:120px 190px;animation:${id}N 8s ease-in-out infinite}@keyframes ${id}B{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes ${id}N{0%,36%,60%,100%{transform:rotate(0)}48%{transform:rotate(2deg)}}}</style>`
+    ? `<style>@media(prefers-reduced-motion:no-preference){.${id}-blink{transform-box:fill-box;transform-origin:center;animation:${id}B 5s infinite}${modern ? "." + id + "-rear," : ""}.${id}-nod{transform-origin:120px 190px;animation:${id}N 8s ease-in-out infinite}@keyframes ${id}B{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes ${id}N{0%,36%,60%,100%{transform:${modern ? "translateY(0)" : "rotate(0)"}}48%{transform:${modern ? "translateY(-1.5px)" : "rotate(2deg)"}}}}</style>`
     : "";
   const dark = !ink && parseInt(c.skin.slice(0, 2), 16) < 120;
-  const expression = eyes + nose + mouth;
+  // Reserve space inside a dense beard for the mouth, including at the
+  // maximum feature offset. Closed expressions still read on black hair.
+  const lipSpace =
+    modern && [1, 11, 15, 17, 18, 19, 21].includes(beard)
+      ? at(120, 158 + offset, open ? e(0, 3, 17, 11, S) : e(0, 1, 14, 6, S))
+      : "";
+  const expression = eyes + nose + lipSpace + mouth;
   const portrait =
     ears +
     temples +
@@ -944,6 +1129,19 @@ export function generateAvatar(o: Options = {}) {
     jewel +
     front +
     glasses +
-    fit(hatArt);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 240 240" stroke="${K}" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Illustrated portrait"><defs>${defs}</defs>${anim}${clip("crop", background + fit(back) + trunk + body + wardrobe + motion("nod", portrait) + details + foreground)}</svg>`;
+    fit(hatArt) +
+    (modern && extra === 8 ? fit(headphones) : "");
+  // Rear hair and anything anchored to the ears must follow the same lift.
+  const headLayer = (art: string) =>
+    group("translate(120 112) scale(.8 .92) translate(-120 -121)", art);
+  const drawing =
+    background +
+    (modern ? motion("rear", headLayer(fit(back))) : fit(back)) +
+    trunk +
+    body +
+    wardrobe +
+    motion("nod", modern ? headLayer(portrait) : portrait) +
+    (modern && extra === 8 ? "" : clothing(details)) +
+    foreground;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 240 240" stroke="${K}" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Illustrated portrait"><defs>${defs}</defs>${anim}${clip("crop", drawing)}</svg>`;
 }

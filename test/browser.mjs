@@ -196,6 +196,7 @@ try {
     "true",
   );
   for (const [key, value] of [
+    ["family", "pop"],
     ["palette", "skin"],
     ["family", "ink"],
     ["palette", "iris"],

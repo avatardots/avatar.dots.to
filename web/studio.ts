@@ -114,14 +114,15 @@ const tones: Partial<Record<Part, Color>> = {
 };
 const initial = resolve({
   seed: "Pepper",
+  style: "ink",
   shape: "rounded",
   colors: {
     ink: "201b25",
     hair: "241d2a",
-    background: "ffc057",
+    background: "f4f4f2",
     shirt: "6c50ee",
     skin: "ffc192",
-    iris: "583924",
+    iris: "171717",
   },
   features: {
     hair: "curly-short",
@@ -129,14 +130,14 @@ const initial = resolve({
     eyes: "open",
     brows: "classic",
     nose: "curve",
-    mouth: "grin",
+    mouth: "smile",
     teeth: "band",
     glasses: "round",
-    foreground: "sparkles",
+    foreground: "none",
     pupils: "shine",
     background: "solid",
     pattern: "none",
-    marks: "blush",
+    marks: "freckles",
     face: "oval",
     ears: "button",
     hat: "none",
@@ -193,6 +194,7 @@ function commit(next: Config) {
 function randomize(s: string) {
   const next = resolve({
     seed: s,
+    version: state.version,
     style: state.style,
     shape: state.shape,
     offset: state.offset,
@@ -240,7 +242,14 @@ function choose(p: Part) {
   tone = tones[p] ?? "accent";
   render();
 }
-const demo = ["bird3", "bird0", "bird7", "bird2", "bird8", "bird10"];
+const demo: Record<string, Config["style"]> = {
+  gallery28: "ink",
+  gallery10: "pop",
+  gallery24: "ink",
+  gallery44: "pop",
+  gallery34: "dots",
+  gallery41: "ink",
+};
 function preview() {
   $("#preview").innerHTML = svg({
     ...state,
@@ -530,19 +539,20 @@ document.addEventListener("click", async (event) => {
       randomize(seed());
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches && animated)
         $("#preview").animate(
-          [{ transform: "scale(.96) rotate(-1deg)" }, { transform: "none" }],
+          [{ transform: "scale(.96)" }, { transform: "none" }],
           { duration: 245 },
         );
       break;
     case "apply":
       randomize($<HTMLInputElement>("#seedbar input").value);
       break;
+    case "demo":
     case "pick":
       dialog.close();
       commit(
         resolve({
           seed: v,
-          style: target.closest(".gallery") ? state.style : "pop",
+          style: a === "pick" ? state.style : demo[v],
         }),
       );
       break;
@@ -638,5 +648,12 @@ $('[data-a="export"]').insertAdjacentHTML("afterbegin", icon(Download));
 $('[data-a="shuffle"]').insertAdjacentHTML("afterbegin", icon(Shuffle));
 $("[data-a=reset]").insertAdjacentHTML("afterbegin", icon(RotateCcw));
 $("#inspire").innerHTML =
-  `<div class="between"><h3>Try a look</h3><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${demo.map((s, n) => `<button data-a="pick:${s}" aria-label="Try portrait ${n + 1}">${svg({ seed: s, id: "demo" + n })}</button>`).join("")}</div>`;
+  `<div class="between"><h3>Try a look</h3><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${Object.keys(
+    demo,
+  )
+    .map(
+      (s, n) =>
+        `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ seed: s, style: demo[s], id: "demo" + n })}</button>`,
+    )
+    .join("")}</div>`;
 render();
