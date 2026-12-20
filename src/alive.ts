@@ -64,7 +64,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     for (const name of Object.keys(pose)) {
       check(Object.hasOwn(rest, name), "channel");
       const key = name as keyof Pose;
-      const limit = ["lift", "tilt", "shift"].includes(key) ? 5 : 1;
+      const limit = ["lift", "tilt", "shift", "sway"].includes(key) ? 5 : 1;
       checked[key] = bounded(
         pose[key]!,
         ["open", "wink", "close", "blush", "pucker"].includes(key) ? 0 : -limit,
@@ -75,11 +75,30 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     driven = checked;
   }
   let current = { ...rest };
+  let drift = { x: 0, y: 0 },
+    nextGlance = 0,
+    releasePointer = 0;
+  // Personality sets the pace of spontaneous movements. Explicit cues
+  // always use authored timing. All deadlines use the existing visible clock.
+  const pace = () =>
+    ({
+      calm: 1,
+      curious: 0.83,
+      cheerful: 0.93,
+      sleepy: 1.43,
+      energetic: 0.7,
+      shy: 1.08,
+      professional: 1,
+      mischievous: 0.91,
+      custom: 1,
+    })[settings.personality];
   const delay = (ms: number) =>
     (ms * (0.7 + Math.random() * 0.6)) / settings.frequency;
   function schedule() {
-    nextBlink = time + delay(4200);
-    nextAction = time + delay(7600);
+    nextBlink = time + delay(4200) * pace();
+    nextAction = time + delay(7600) * pace();
+    nextGlance = time + delay(2100) * pace();
+    drift = { x: 0, y: 0 };
   }
   schedule();
 
@@ -124,14 +143,39 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
           return "close" in channels || "wink" in channels;
         })
       )
-        start(cue("blink"), true);
-      nextBlink = time + delay(4200);
+        start(
+          cue({
+            motion: "blink",
+            duration: (165 + Math.random() * 40) * pace(),
+          }),
+          true,
+        );
+      nextBlink = time + delay(4200) * pace();
+    }
+    if (
+      motions.includes("look-around") &&
+      !busy() &&
+      !gaze &&
+      time >= nextGlance
+    ) {
+      // A quick glance, then a return to the viewer. Shy eyes tend down.
+      const away = drift.x === 0;
+      drift = away
+        ? {
+            x: (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.38),
+            y:
+              settings.personality === "shy"
+                ? 0.62
+                : Math.random() * 0.7 - 0.35,
+          }
+        : { x: 0, y: 0 };
+      nextGlance = time + delay(away ? 640 : 2350) * pace();
     }
     if (time >= nextAction) {
       const pool = motions.filter((m) => m !== "blink" && m !== "breathe");
       if (pool.length && !busy())
         start(cue(pool[Math.floor(Math.random() * pool.length)]), true);
-      nextAction = time + delay(7600);
+      nextAction = time + delay(7600) * pace();
     }
     if (
       !idled &&
@@ -161,13 +205,29 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
         return;
     }
     actions = actions.filter((a) => time < a.start + a.duration);
+    if (releasePointer && elapsed >= releasePointer) {
+      gaze = undefined;
+      releasePointer = 0;
+      drift = { x: 0, y: 0 };
+      nextGlance = time + delay(2300);
+    }
     automate();
-    const pose: Pose = {
+    const pose: typeof rest = {
       ...rest,
       ...moodPoses[temporary?.mood ?? settings.mood],
     };
-    if (settings.motions.includes("breathe"))
-      pose.lift += -1.1 * (1 - Math.cos((time * Math.PI) / 2100));
+    if (settings.motions.includes("breathe")) {
+      const phase = (time * Math.PI) / (2100 * pace());
+      const breath = (1 - Math.cos(phase)) * 0.5;
+      pose.lift -= breath * (2.15 + 0.28 * Math.sin(0.47 * phase));
+      pose.tilt += 0.65 * Math.sin(phase * 0.52) * breath;
+      pose.shift += 0.6 * Math.sin(phase * 0.47);
+    }
+    if (!active && !busy() && settings.motions.includes("look-around")) {
+      Object.assign(pose, drift);
+      pose.leftBrow += 0.17 * Math.abs(drift.x);
+      pose.rightBrow -= 0.09 * Math.abs(drift.x);
+    }
     if (gaze) Object.assign(pose, gaze);
     // Explicit calls overlay the sequence. Ease each affected channel back
     // into the mood that is playing underneath, including during interruption.
@@ -186,7 +246,19 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       if (time < action.start) continue;
       blend(action, (time - action.start) / action.duration, action.automatic);
     }
+    // Secondary motion trails the head during acceleration and settles
+    // independently. Small displacements keep the hairline and ears attached.
     Object.assign(pose, driven);
+    pose.sway =
+      driven.sway ??
+      Math.max(
+        -5,
+        Math.min(
+          5,
+          (current.tilt - pose.tilt * settings.intensity) * 1.15 +
+            (current.shift - pose.shift * settings.intensity) * 0.8,
+        ),
+      );
     let changed = false;
     for (const key of keys) {
       const before = current[key];
@@ -194,7 +266,13 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       const target = pose[key] * settings.intensity;
       current[key] = fast
         ? target
-        : current[key] + (target - current[key]) * (1 - Math.exp(-dt / 65));
+        : current[key] +
+          (target - current[key]) *
+            (1 -
+              Math.exp(
+                -dt /
+                  (key === "sway" ? 122 : key === "x" || key === "y" ? 44 : 65),
+              ));
       if (Math.abs(target - current[key]) < 0.001) current[key] = target;
       changed ||= before !== current[key];
     }
@@ -211,6 +289,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       current = { ...rest };
       paint(rest);
       stop();
+      releasePointer = 0;
       temporary = gaze = undefined;
       activity();
     } else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
@@ -238,10 +317,19 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     const previous = settings;
     settings = next;
     syncTrigger();
-    if (change.followCursor === false) gaze = undefined;
+    if (change.followCursor === false && releasePointer) {
+      gaze = undefined;
+      releasePointer = 0;
+    }
     if (change.mood) temporary = undefined;
     // A site may update mood every frame. That is not user activity.
-    if (previous.frequency !== next.frequency) schedule();
+    if (
+      previous.frequency !== next.frequency ||
+      previous.personality !== next.personality ||
+      previous.motions.includes("look-around") !==
+        next.motions.includes("look-around")
+    )
+      schedule();
     if (
       previous.idle !== next.idle ||
       previous.idleSeconds !== next.idleSeconds
@@ -265,6 +353,8 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     if (!visible || paused || media.matches) return;
     activity();
     if (!settings.followCursor) return;
+    releasePointer =
+      elapsed + (settings.personality === "curious" ? 4200 : 2600);
     const box = svg.getBoundingClientRect();
     gaze = {
       x: clamp(((event.clientX - box.left) / Math.max(1, box.width)) * 2 - 1),
@@ -282,7 +372,10 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
   document.addEventListener(
     "pointerleave",
     () => {
-      if (settings.followCursor) gaze = undefined;
+      if (releasePointer) {
+        gaze = undefined;
+        releasePointer = 0;
+      }
     },
     { signal },
   );
@@ -336,13 +429,16 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     },
     lookAt(x: number, y: number) {
       gaze = { x: bounded(x, -1, 1, "x"), y: bounded(y, -1, 1, "y") };
+      releasePointer = 0;
     },
     center() {
+      releasePointer = 0;
       gaze = undefined;
     },
     reset() {
       driven = {};
       stop();
+      releasePointer = 0;
       gaze = temporary = undefined;
       current = { ...rest };
       paint(rest);

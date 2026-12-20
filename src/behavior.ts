@@ -136,9 +136,15 @@ export const rest = {
   open: 0,
   blush: 0,
   asymmetry: 0,
+  leftBrow: 0,
+  rightBrow: 0,
+  sway: 0,
   pucker: 0,
 };
-export type Pose = typeof rest;
+type SecondaryChannels = "leftBrow" | "rightBrow" | "sway";
+// Keep complete poses authored for the original SDK assignable.
+export type Pose = Omit<typeof rest, SecondaryChannels> &
+  Partial<Pick<typeof rest, SecondaryChannels>>;
 export const moodPoses: Record<Mood, Partial<Pose>> = {
   neutral: {},
   happy: { smile: 0.86, brows: 0.25, blush: 0.36 },

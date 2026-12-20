@@ -57,7 +57,16 @@ export const catalog = {
 };
 export type Part = keyof typeof catalog;
 export const parts = Object.keys(catalog) as Part[];
-export const styles = ["pop", "ink", "dots"] as const;
+export const classicStyles = ["pop", "ink", "dots"] as const;
+export const styles = [
+  ...classicStyles,
+  "sketch",
+  "soft",
+  "retro",
+  "pixel",
+] as const;
+export const classicStyle = (name: string) =>
+  classicStyles.some((style) => style === name);
 export const shapes = ["square", "circle", "rounded"] as const;
 export const palettes = {
   skin: words(
@@ -80,7 +89,7 @@ export type Color = keyof typeof palettes;
 export const colors = Object.keys(palettes) as Color[];
 export type Features = Record<Part, string>;
 export type Config = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   seed: string;
   style: (typeof styles)[number];
   shape: (typeof shapes)[number];
@@ -201,14 +210,15 @@ export function resolve(o: Options = {}): Config {
     style = "pop",
     shape = "square",
     offset = 0,
-    version = 2,
+    version = classicStyle(style) ? 2 : 3,
   } = o;
-  check(version === 1 || version === 2, "version");
+  check(version === 1 || version === 2 || version === 3, "version");
+  check(version === 3 || classicStyle(style), "style version");
   check(typeof seed === "string" && seed.length <= 120, "seed");
   check(styles.includes(style), "style");
   check(shapes.includes(shape), "shape");
   check(Number.isInteger(offset) && Math.abs(offset) <= 5, "offset");
-  // Both drawing versions use the same category salts and component IDs.
+  // All drawing versions use the same category salts and component IDs.
   const pick = (k: string, a: string[]) =>
     a[numberFor("1/" + seed + "/" + k) % a.length];
   const f = {} as Features,
@@ -240,13 +250,13 @@ export function resolve(o: Options = {}): Config {
     if (k === "background" && numberFor(seed + "solid") % 3) choice = "solid";
     const common = portraitDefaults[k];
     if (
-      version === 2 &&
+      version >= 2 &&
       common &&
       choice !== "none" &&
       numberFor(seed + "/favor/" + k) % 4 !== 0
     )
       choice = pick("portrait/" + k, common);
-    if (version === 2 && style === "ink") {
+    if (version >= 2 && style === "ink") {
       // Keep the paper quiet by default. Explicit selections still take priority.
       if (k === "pattern" || k === "foreground") choice = "none";
       if (k === "background") choice = "solid";
@@ -259,10 +269,10 @@ export function resolve(o: Options = {}): Config {
     c[k] = (
       o.colors?.[k] ??
       (style === "ink" && k === "background"
-        ? version === 2
+        ? version >= 2
           ? "f4f4f2"
           : "f4f2ee"
-        : style === "ink" && version === 2 && k === "iris"
+        : style === "ink" && version >= 2 && k === "iris"
           ? "171717"
           : pick(Object.hasOwn(catalog, k) ? "color/" + k : k, palettes[k]))
     ).replace(/^#/, "");
@@ -298,7 +308,7 @@ export function parse(s: string) {
     o &&
       typeof o === "object" &&
       !Array.isArray(o) &&
-      (o.version === 1 || o.version === 2),
+      (o.version === 1 || o.version === 2 || o.version === 3),
     "configuration",
   );
   return resolve(o);

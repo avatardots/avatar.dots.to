@@ -2,11 +2,17 @@
 
 Use **Alive → Playground** in the studio to audition a mood and a personality. **Autopilot** chooses which actions play on their own and adjusts timing and strength. **Reactions** maps pointer entry, click and inactivity to individual actions. **Sequence** lets you build a one-shot or looping introduction. Choose a preset or add up to eight motions. Select a step to change its position, wait time, duration or strength. Play starts from the beginning. Stop cancels the preview. The time next to Play includes waits and accounts for the speed set in Autopilot. Share links carry these settings too. **Embed avatar** copies HTML for the exact portrait and behavior, including the introduction. Load the script only once per page.
 
-[Watch three example sequences](alive.gif)
+[Compare three synchronized sequences](alive-2.gif)
+
+## Alive 2
+
+Expressions use the selected mouth’s width, curve, corner heights and tooth treatment. During a tilt the hair and dangling earrings trail the head, while shoulder motion stays small. The saved artwork stays still on pause or reduced motion. All drawing versions use the current interactive player.
+
+Enable **Breathe** for gentle posture changes and **Look around** for occasional glances. A personality influences the pace of automatic motion. Authored cues retain their requested timing. Set `motions: []` for direct control. Pointer tracking returns to center after 2.6 seconds of stillness, or 4.2 seconds with Curious. A manual lookAt target remains until center, another gaze command or a new tracked pointer movement.
 
 ## HTML
 
-    <dots-avatar id="helper" seed="fox" family="ink" size="144"
+    <dots-avatar id="helper" seed="fox" version="3" family="ink" size="144"
       personality="curious" mood="happy" follow-cursor
       sequence="wink,nod"></dots-avatar>
     <script defer src="https://avatar.dots.to/sdk.js"></script>
@@ -30,6 +36,7 @@ Build and install the local package as described in the [README](../README.md#ty
 
     const helper = createAvatar(document.querySelector('#portrait'), {
       seed: 'fox',
+      version: 3,
       style: 'pop',
       size: 160,
       features: { eyes: 'open', glasses: 'round' },
@@ -128,10 +135,11 @@ The interactive component mounts on the client. The existing Avatar export from 
 
 The behavior layer samples poses, and the rig applies them to inline SVG groups. External adapters can supply a partial pose on each input update. Supplied fields take priority over cues. Each call replaces the previous external pose.
 
+    helper.setPose({ leftBrow: 0.8, rightBrow: -0.3 })
     helper.setPose({ open: 0.6, smile: 0.3 })
     helper.setPose({}) // release external control
 
-Use 0–1 for open, close, wink, blush and pucker, −1 to 1 for x, y, brows, asymmetry and smile, and −5 to 5 for tilt (degrees), lift and shift (SVG units). This is an extension point for a future speech or tracking adapter. The SDK does not access the microphone, process audio or include an AI service.
+Use 0–1 for open, close, wink, blush and pucker, −1 to 1 for x, y, brows, leftBrow, rightBrow, asymmetry and smile, and −5 to 5 for tilt and sway (degrees), lift and shift (SVG units). This is an extension point for a future speech or tracking adapter. The SDK does not access the microphone, process audio or include an AI service.
 
 ## Image-only environments
 

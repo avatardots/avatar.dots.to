@@ -111,7 +111,7 @@ export function alivePanel(
       `<div class="alive-pair">${select("personality", "Personality", Object.keys(personalities), prefs.personality)}${select("mood", "Mood", [...moods], prefs.mood)}</div>
        <h3>Try a motion</h3>
        <div class="moves">${motions.map((m) => `<button data-alive="play:${m}" ${disabled ? "disabled" : ""}>${title(m)}</button>`).join("")}</div>`,
-      `<h2>Automatic motions</h2><p>Choose what happens between interactions.</p>
+      `<h2>Automatic motions</h2><p>Breathing adds a gentle sway. Look around adds quick glances between gestures. Personality sets the pace.</p>
       <div class="auto-list">${motions.map((m) => `<button data-alive="auto:${m}" aria-pressed="${prefs.motions.includes(m)}">${title(m)}</button>`).join("")}</div>
       ${range("frequency", "Frequency", 0.25, 3, 0.25)}${range("speed", "Speed", 0.5, 2, 0.1)}${range("intensity", "Intensity", 0, 1, 0.05)}`,
       `<h2>Reactions</h2><p>Try these triggers on the portrait. They also work in the embed.</p>
@@ -119,7 +119,7 @@ export function alivePanel(
        ${select("idle", "After inactivity", reactionChoices, prefs.idle)}
        ${select("idleSeconds", "Seconds", ["5", "15", "30", "45", "60", "120"], String(prefs.idleSeconds))}</div>
        <label class="track"><input type="checkbox" data-setting="followCursor" ${prefs.followCursor ? "checked" : ""}>Follow the pointer</label>
-       <p>Pointer tracking takes priority over automatic gaze.</p>`,
+       <p>The eyes follow the pointer, then return to the viewer when it stops.</p>`,
       tab === "Sequence" ? sequence.markup(disabled) : "",
     ];
     editor.innerHTML = `<div class="alive-panel">
@@ -190,7 +190,6 @@ export function alivePanel(
       case "auto":
         remember();
         update({
-          personality: "custom",
           motions: prefs.motions.includes(motion)
             ? prefs.motions.filter((m) => m !== motion)
             : [...prefs.motions, motion],

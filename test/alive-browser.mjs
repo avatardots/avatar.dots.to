@@ -94,6 +94,8 @@ export async function testAlive(browser, origin) {
   await click("embed");
   const snippet = await page.locator("dialog pre").textContent();
   assert(snippet.includes('sequence="smile,nod"'));
+  assert(snippet.includes('"personality":"curious"'));
+  assert(!snippet.includes('"look-around"'));
   await page.locator('[data-a="close"]').click();
   await page.locator("[data-a=reset]").click();
   assert.equal(await page.locator(".steps button").count(), 0);
@@ -103,6 +105,9 @@ export async function testAlive(browser, origin) {
   await page.locator("[data-a=close]").click();
   await page.locator('[data-a="share"]').click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
+  const shared = JSON.parse(decodeURIComponent(link.split("#")[1]));
+  assert.equal(shared.alive.personality, "curious");
+  assert(!shared.alive.motions.includes("look-around"));
   await page.goto(link);
   await page.reload();
   await page.locator('[data-a="cat:Alive"]').click();
@@ -486,6 +491,79 @@ export async function testAlive(browser, origin) {
   assert.equal(await tongue.getAttribute("d"), "");
   await timed.clock.runFor(2900);
   assert(await tongue.getAttribute("d"));
+  // Gaze returns to center after the pointer rests. Explicit lookAt is held.
+  await timed.evaluate(() => {
+    const p = window.avatar;
+    p.configure({ idle: "none", motions: [], followCursor: true });
+    p.reset();
+    window.dispatchEvent(
+      new PointerEvent("pointermove", { clientX: 999, clientY: 0 }),
+    );
+  });
+  const eye = timed.locator("section [data-rig=left]");
+  await timed.clock.runFor(450);
+  assert.match(await eye.getAttribute("transform"), /^translate\(3/);
+  await assert.rejects(
+    timed.evaluate(() => window.avatar.lookAt(1, 2)),
+    /Invalid y/,
+  );
+  await timed.clock.runFor(3200);
+  assert.equal(await eye.getAttribute("transform"), "translate(0 0)");
+  await timed.evaluate(() => window.avatar.lookAt(1, 0));
+  await timed.clock.runFor(3800);
+  assert.match(await eye.getAttribute("transform"), /^translate\(3/);
+  await timed.evaluate(() => {
+    window.avatar.destroy();
+    window.avatar = window.DotsAvatar.createAvatar(
+      document.querySelector("section"),
+      {
+        version: 3,
+        seed: "gallery1",
+        style: "pixel",
+        features: { jewelry: "drop", eyes: "narrow", marks: "none" },
+        alive: { motions: [] },
+      },
+    );
+    window.avatar.setPose({ leftBrow: 1, rightBrow: -1, tilt: 5, lift: -3 });
+  });
+  await timed.clock.runFor(144);
+  const transform = (name) =>
+    timed
+      .locator(`section [data-rig="${name}"]`)
+      .first()
+      .getAttribute("transform");
+  const brows = await timed
+    .locator("section [data-rig=brow]")
+    .evaluateAll((nodes) => nodes.map((el) => el.getAttribute("transform")));
+  assert.notEqual(brows[0], brows[1]);
+  assert.notEqual(await transform("fringe"), "rotate(0 120 100)");
+  assert.notEqual(await transform("jewel"), "rotate(0)");
+  assert.notEqual(await transform("shoulders"), await transform("nod"));
+  await timed.clock.runFor(1900);
+  assert.equal(await transform("fringe"), "rotate(0 120 100)");
+  await timed.evaluate(() => window.avatar.setPose({ sway: 3 }));
+  await timed.clock.runFor(1900);
+  assert.equal(await transform("fringe"), "rotate(-0.72 120 100)");
+  await timed.evaluate(() => window.avatar.reset());
+  assert.equal(await transform("jewel"), "rotate(0)");
+  assert.equal(await transform("fringe"), "rotate(0 120 100)");
+  for (const y of [-1, 1]) {
+    await timed.evaluate((y) => window.avatar.lookAt(0, y), y);
+    await timed.clock.runFor(600);
+    for (const name of ["left", "right"]) {
+      assert.equal(await transform(name), `translate(0 ${y * 2.7})`);
+      assert(
+        await timed.locator(`section [data-rig="${name}"]`).evaluate((el) => {
+          const mask = el.parentElement.getAttribute("clip-path");
+          return (
+            mask &&
+            el.ownerSVGElement.querySelector(mask.slice(4, -1))
+              ?.firstElementChild.localName === "rect"
+          );
+        }),
+      );
+    }
+  }
   await timed.setContent(custom);
   await timed.waitForFunction(
     () => document.querySelector("dots-avatar").controller,

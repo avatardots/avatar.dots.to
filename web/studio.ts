@@ -48,6 +48,7 @@ import {
   palettes,
   colors,
   styles,
+  classicStyle,
   shapes,
   openMouth,
   closedEyes,
@@ -118,6 +119,7 @@ const tones: Partial<Record<Part, Color>> = {
   extra: "accent",
 };
 const initial = resolve({
+  version: 3,
   seed: "Pepper",
   style: "ink",
   shape: "rounded",
@@ -293,10 +295,10 @@ function choose(p: Part) {
 const demo: Record<string, Config["style"]> = {
   gallery28: "ink",
   gallery10: "pop",
-  gallery24: "ink",
-  gallery44: "pop",
+  gallery24: "sketch",
+  gallery44: "soft",
   gallery34: "dots",
-  gallery41: "ink",
+  gallery41: "retro",
 };
 function preview() {
   player?.destroy();
@@ -416,18 +418,20 @@ function render() {
   );
   if (!activeColors.includes(tone)) tone = activeColors[0];
   const note =
-    state.style === "ink"
-      ? "Ink fixes the drawing colors. You can change the background and irises."
-      : state.style === "dots"
-        ? "Dots simplifies eyes and uses a fixed nose and pupils. Switch to Pop for finer details."
-        : "";
+    state.style === "pixel"
+      ? "Pixel uses stepped contours and simplified eyes and noses."
+      : state.style === "ink"
+        ? "Ink fixes the drawing colors. You can change the background and irises."
+        : state.style === "dots"
+          ? "Dots simplifies eyes and uses a fixed nose and pupils. Switch to Pop for finer details."
+          : "";
   $("#editor").innerHTML = `
 ${note ? `<small class="style-note">${note}</small>` : ""}
 <div class="between"><h2>${label(part)}</h2><div class="row">${btn("reroll", "Randomize " + label(part), Dices)}${btn("lock", locks.has(part) ? "Unlock feature" : "Lock feature", locks.has(part) ? Lock : LockOpen, locks.has(part))}</div></div>
 <div class="grid">${vals.map((v, n) => `<button data-a="set:${v}" title="${title(v)}" aria-label="${title(v)}" aria-pressed="${cur === v}">${thumbnail(v, n)}${cur === v ? "<i>" + icon(Check) + "</i>" : ""}</button>`).join("")}</div>
 <div class="between colors"><select data-a="palette" aria-label="Palette">${activeColors.map((k) => `<option value="${k}" ${tone === k ? "selected" : ""}>${k === "skin" ? "Skin tone" : title(k) + " color"}</option>`).join("")}</select>${btn("lockColor", colorLocks.has(tone) ? "Unlock color" : "Lock color", colorLocks.has(tone) ? Lock : LockOpen, colorLocks.has(tone))}</div>
 <div class="swatches">${palettes[tone].map((v) => `<button data-a="color:${v}" aria-label="${tone} #${v}" aria-pressed="${state.colors[tone] === v}" style="background:#${v}"></button>`).join("")}<label title="Custom color">${icon(Plus)}<input data-a="custom" type="color" aria-label="Custom color" value="#${state.colors[tone]}"></label></div>
-<div class="between settings"><select data-a="family" aria-label="Illustration style" id="family">${styles.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>
+<div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${styles.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${classicStyle(state.style) ? `<button data-a="edition" title="Switch drawing version" aria-label="Switch from Art ${state.version} to Art ${state.version === 3 ? 2 : 3}">Art ${state.version}</button>` : ""}</div>
 <div class="row">${btn("position", "Adjust face position", SlidersHorizontal)}${shapes.map((k, n) => btn("shape:" + k, title(k) + " crop", [Square, Circle, SquareRoundCorner][n], state.shape === k)).join("")}</div></div>`;
   $(".grid").scrollTop = y;
   if (focused)
@@ -443,7 +447,7 @@ function modal(heading: string, body: string) {
 function gallery() {
   modal(
     "Gallery",
-    `<div class="gallery">${Array.from({ length: 16 }, (_, n) => `<button data-a="pick:gallery${page * 16 + n}" aria-label="Edit avatar ${n + 1}">${svg({ seed: "gallery" + (page * 16 + n), id: "g" + n, style: state.style })}</button>`).join("")}</div><div class="between"><button data-a="next" class="dark">More portraits</button><button data-a="zip">Download 16 SVGs</button></div>`,
+    `<div class="gallery">${Array.from({ length: 16 }, (_, n) => `<button data-a="pick:gallery${page * 16 + n}" aria-label="Edit avatar ${n + 1}">${svg({ version: state.version, seed: "gallery" + (page * 16 + n), id: "g" + n, style: state.style })}</button>`).join("")}</div><div class="between"><button data-a="next" class="dark">More portraits</button><button data-a="zip">Download 16 SVGs</button></div>`,
   );
 }
 function exporting() {
@@ -544,7 +548,14 @@ document.addEventListener("click", async (event) => {
           const seed = "gallery" + (page * 16 + n);
           return [
             seed + ".svg",
-            strToU8(svg({ seed, style: state.style, size: 512 })),
+            strToU8(
+              svg({
+                version: state.version,
+                seed,
+                style: state.style,
+                size: 512,
+              }),
+            ),
           ];
         }),
       );
@@ -624,6 +635,9 @@ document.addEventListener("click", async (event) => {
           { duration: 245 },
         );
       break;
+    case "edition":
+      commit({ ...state, version: state.version === 3 ? 2 : 3 });
+      break;
     case "apply":
       randomize($<HTMLInputElement>("#seedbar input").value);
       break;
@@ -632,6 +646,7 @@ document.addEventListener("click", async (event) => {
       dialog.close();
       commit(
         resolve({
+          version: a === "pick" ? state.version : 3,
           seed: v,
           style: a === "pick" ? state.style : demo[v],
         }),
@@ -714,7 +729,11 @@ document.addEventListener("change", (e) => {
       colors: { ...state.colors, [tone]: el.value.slice(1) },
     });
   if (el.id === "family")
-    commit({ ...state, style: el.value as Config["style"] });
+    commit({
+      ...state,
+      version: classicStyle(el.value) ? state.version : 3,
+      style: el.value as Config["style"],
+    });
   if (el.getAttribute("aria-label") === "Palette") {
     tone = el.value as Color;
     render();
@@ -734,7 +753,7 @@ $("#inspire").innerHTML =
   )
     .map(
       (s, n) =>
-        `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ seed: s, style: demo[s], id: "demo" + n })}</button>`,
+        `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ version: 3, seed: s, style: demo[s], id: "demo" + n })}</button>`,
     )
     .join("")}</div>`;
 render();
