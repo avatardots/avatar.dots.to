@@ -279,7 +279,7 @@ function showEmbed(portrait = state, size = 160) {
     "Embed avatar",
     '<p>Paste this HTML into your site. Include the script once per page.</p><pre></pre><button data-a="copycode">' +
       icon(Copy) +
-      'Copy embed</button><small>Use the element’s controller to trigger motions from JavaScript. <a href="https://github.com/marktopper/avatar.dots.to#alive-sdk" target="_blank">SDK guide ↗</a></small>',
+      'Copy embed</button><small>Use the element’s controller to trigger motions from JavaScript. <a href="https://github.com/avatardots/avatar.dots.to/blob/main/docs/alive.md" target="_blank">SDK guide ↗</a></small>',
   );
   $("pre").textContent = alive.snippet(portrait, size);
 }
@@ -875,7 +875,7 @@ document.addEventListener("click", async (event) => {
           icon(Copy) +
           'Copy example</button><p><a href="/api/avatar.svg?config=' +
           encodeURIComponent(serialize(state)) +
-          '" target="_blank">Open SVG endpoint ↗</a></p><a href="https://github.com/marktopper/avatar.dots.to#readme" target="_blank">Read documentation ↗</a>',
+          '" target="_blank">Open SVG endpoint ↗</a></p><a href="https://github.com/avatardots/avatar.dots.to#readme" target="_blank">Read documentation ↗</a>',
       );
       $("pre").textContent =
         "import { generateAvatar } from 'avatar-dots-to'\n\nconst svg = generateAvatar(" +

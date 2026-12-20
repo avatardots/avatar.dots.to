@@ -45,6 +45,17 @@ try {
     );
   }
   await page.setViewportSize({ width: 1280, height: 940 });
+  const repository = "https://github.com/avatardots/avatar.dots.to";
+  assert.equal(await page.locator("a.github").getAttribute("href"), repository);
+  await click("developers");
+  const docsLink = page.locator("dialog a[href^='https://github.com/']");
+  assert.equal(await docsLink.getAttribute("href"), repository + "#readme");
+  await page.locator("dialog [data-a=embed]").click();
+  assert.equal(
+    await docsLink.getAttribute("href"),
+    repository + "/blob/main/docs/alive.md",
+  );
+  await page.keyboard.press("Escape");
   await click("motion");
   const start = await image();
   await click("edition");
