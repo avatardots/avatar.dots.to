@@ -5,7 +5,7 @@ export function api(req, res) {
   render(req, res);
   return true;
 }
-async function render(req, res) {
+export async function render(req, res) {
   try {
     if (req.url.length > 6000) throw Error();
     const { pathname, searchParams: q } = new URL(req.url, "http://localhost");

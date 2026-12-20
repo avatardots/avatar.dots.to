@@ -53,6 +53,10 @@ For the production build, run `npm run build` then `npm start`. The Node server 
 
 Use seed, style, shape, version, offset, size, animated, expression, component keys or color.ROLE. Use config with URL-encoded serialized JSON for a complete edited portrait. The background parameter takes a color or transparent. For a particular background design use config. PNG is static. Malformed options return 400, unknown API routes return 404, and successful images are publicly cacheable for one day. Keep private data out of URLs. For a public deployment configure traffic limits and disable query logging at the hosting layer. The intended domain is avatar.dots.to.
 
+## Vercel
+
+Import the repository as a Vite project with Node.js 24 and the default dependency installation. The build compiles the library into dist/ and the browser application into site/. Keep the full build dependencies available so Vercel can bundle Sharp for PNG rendering. The two Node functions in api/ use the same handler as the local server. No environment variables or database are required. Verify both image endpoints above after deployment.
+
 ## Contributing artwork
 
 The 240 × 240 coordinate system centers the face at (120, 121). Head width and height control the hairline, ears, jaw and eye spacing. Eyes sit on the shared eye line, eyebrows follow their eyes, and the mouth and nose use the vertical offset. The renderer draws background, back hair, neck, clothing, ears, face, facial details, front hair, frames, headwear and foreground. Masks confine pupils and teeth. Review both sides of each overlap.
