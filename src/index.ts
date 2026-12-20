@@ -1143,11 +1143,25 @@ function draw(o: Options, rigged: boolean) {
         158 + offset,
         `<g data-rig="expression" opacity="0">` +
           (lipSpace ? e(0, 2, 17, 11, S) : "") +
-          `<path data-rig="lips" fill="none" stroke-width="2.5"/><path data-rig="tongue" fill="${pink}" stroke-width="0"/></g>`,
+          `<path data-rig="pucker" d="M-3 -6C5 -8 6 -1 0 0C6 1 5 8 -3 6" fill="none" stroke-width="2.5"/><path data-rig="lips" fill="none" stroke-width="2.5"/><path data-rig="tongue" fill="${pink}" stroke-width="0"/></g>`,
       )
     : "";
+  const cheeks = rigged
+    ? `<g data-rig="cheeks" opacity="0">` +
+      clip(
+        "head",
+        pair(
+          at(
+            120 - gap - 7,
+            eyeY + 17,
+            e(0, 0, 10, 5, pink) + line("M-5 1l2 -3M-1 2l2 -4M3 2l2 -3", 1.3),
+          ),
+        ),
+      ) +
+      "</g>"
+    : "";
   const expression =
-    eyes + nose + lipSpace + target("mouth", mouth) + reactions;
+    cheeks + eyes + nose + lipSpace + target("mouth", mouth) + reactions;
   const portrait =
     ears +
     temples +

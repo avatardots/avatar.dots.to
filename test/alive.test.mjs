@@ -7,6 +7,7 @@ import {
   cue,
   sample,
   rest,
+  timeline,
 } from "../dist/alive.js";
 import {
   generateRig,
@@ -75,4 +76,47 @@ test("adding animation targets preserves static pixels and saved identities", as
         assert.deepEqual(await pixels(rig), await pixels(still));
         assert.equal(serialize(config), before);
       }
+});
+
+test("cue timing, gaps and loops respect exact playback boundaries", () => {
+  const steps = [
+    { motion: "wink", delay: 100, duration: 200, intensity: 0.7 },
+    "blink",
+  ];
+  const once = timeline(steps);
+  const loop = timeline(steps, { loop: true });
+  assert.equal(once.duration, 490);
+  assert.throws(() => {
+    once.at(0).step.end = 12;
+  }, TypeError);
+  assert.equal(once.at(15).step.motion, "wink");
+  assert.equal(once.at(0).waiting, true);
+  assert.equal(once.at(100).waiting, false);
+  assert.equal(once.at(200).phase, 0.5);
+  assert.equal(once.at(200).step.intensity, 0.7);
+  assert.equal(once.at(300).step.index, 1);
+  assert.equal(once.at(490), undefined);
+  assert.deepEqual(loop.at(490 * 1000), once.at(0));
+  assert.equal(timeline([], { loop: true }).at(0), undefined);
+  for (const invalid of [
+    [null],
+    Array(1),
+    Array(65).fill("blink"),
+    [{ motion: "wink", delay: -1 }],
+    [{ motion: "nod", delay: Infinity }],
+  ])
+    assert.throws(() => timeline(invalid));
+  assert.throws(() => timeline(["blink"], { loop: "false" }));
+});
+
+test("facial expressions release each channel at both endpoints", () => {
+  for (const motion of motions) {
+    for (const t of [0, 1])
+      for (const value of Object.values(sample(motion, t)))
+        assert(Math.abs(value) < 1e-8, motion);
+  }
+  assert.equal(sample("kiss", 0.5).pucker, 1);
+  assert.equal(sample("blush", 0.5).blush, 1);
+  assert.equal(sample("skeptical", 0.5).asymmetry, 1);
+  assert(sample("think", 0.5).y < 0);
 });

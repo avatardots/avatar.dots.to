@@ -16,7 +16,7 @@ New portraits use version 2. Saved version 1 links and JSON keep their original 
 
 ## Alive SDK
 
-Open **Alive** in the studio to preview 16 motions, choose moods and personalities, set up hover, click and idle reactions, or build a sequence. Copy the interactive embed to use the same portrait on another site.
+Open **Alive** in the studio to preview 20 motions on your portrait, choose moods and personalities, set up hover, click and idle reactions, or choreograph a sequence. Start with a preset, rearrange the steps, tune the delay, duration and strength of each motion, and play it once or on a loop. Copy the interactive embed to use the same portrait on another site.
 
     <dots-avatar seed="fox" family="ink" personality="curious" size="160"></dots-avatar>
     <script defer src="https://avatar.dots.to/sdk.js"></script>

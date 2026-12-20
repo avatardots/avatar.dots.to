@@ -28,6 +28,16 @@ export async function testAlive(browser, origin) {
     );
   }
   await page.setViewportSize({ width: 1320, height: 940 });
+  assert.equal(
+    await page.locator(".moves button svg[aria-hidden=true]").count(),
+    20,
+  );
+  assert.equal(
+    await page
+      .locator('[data-alive="play:kiss"] [data-rig="pucker"]')
+      .getAttribute("opacity"),
+    "1",
+  );
   await choose("personality", "curious");
   await choose("mood", "happy");
 
@@ -131,7 +141,78 @@ export async function testAlive(browser, origin) {
   assert(exported.includes('"size":128'));
   assert(exported.includes('"background":"transparent"'));
   await page.locator("[data-a=close]").click();
+  await click("tab:Sequence");
+  await click("step:1");
+  const press = async (key, focus) => {
+    await page.locator(`[data-alive="${key}"]`).press("Enter");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.alive),
+      focus,
+    );
+  };
+  await press("earlier", "step:0");
+  assert.match(await page.locator(".steps button").first().innerText(), /Nod/);
+  const field = (key) => page.locator(`[data-setting="${key}"]`);
+  await field("duration").fill("750");
+  await field("delay").fill("3000");
+  await click("run");
+  assert.match(
+    await page.locator(".cue-status").innerText(),
+    /Waiting for step 1/,
+  );
+  assert.equal(
+    await page.locator('.steps .waiting[aria-current="step"]').count(),
+    1,
+  );
+  await field("delay").fill("300");
+  await field("intensity").fill("0.65");
+  await field("loop").check();
+  await click("run");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("progress").value > 0 &&
+      document.querySelector(".cue-status").textContent.startsWith("Playing"),
+  );
+  assert.equal(await page.locator(".steps .playing").count(), 1);
+  await press("stop", "run");
+  assert.equal(await page.locator(".steps .playing").count(), 0);
+  await click("embed");
+  const custom = await page.locator("dialog pre").textContent();
+  assert(custom.includes("loop-sequence"));
+  await page.locator("[data-a=close]").click();
+  await page.locator("[data-a=share]").click();
+  await page.goto(await page.evaluate(() => navigator.clipboard.readText()));
+  await page.reload();
+  await page.locator('[data-a="cat:Alive"]').click();
+  await click("tab:Sequence");
+  assert.equal(await field("delay").inputValue(), "300");
+  assert.equal(await field("intensity").inputValue(), "0.65");
+  assert(await field("loop").isChecked());
+  await click("embed");
+  assert.equal(await page.locator("dialog pre").textContent(), custom);
+  await page.locator("[data-a=close]").click();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({
+      path: `evidence/sequence${width}.png`,
+      fullPage: true,
+    });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await click("remove");
+  await press("remove", "append");
+  await press("preset:Eureka", "step:0");
+  assert.equal(await page.locator(".steps button").count(), 3);
+  await click("run");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(
+    () => document.querySelector('[data-alive="run"]').disabled,
+  );
+  await click("tab:Playground");
   await page.waitForFunction(
     () =>
       document
@@ -140,6 +221,25 @@ export async function testAlive(browser, origin) {
   );
   assert(await page.locator('[data-alive="play:blink"]').isDisabled());
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 320, height: 560 });
+  await click("tab:Sequence");
+  await choose("add", "double-blink");
+  for (let i = 0; i < 5; i++) await click("append");
+  await click("run");
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press("Shift+Tab");
+    assert(
+      await page.evaluate(() => {
+        const field = document.activeElement.getBoundingClientRect();
+        return (
+          field.top >=
+            document.querySelector("#preview").getBoundingClientRect().bottom &&
+          field.bottom <= innerHeight
+        );
+      }),
+      "Keyboard focus must remain visible below the sticky portrait",
+    );
+  }
   await page.close();
 
   // Mount the actual copied HTML in an independent document, with a second instance.
@@ -288,6 +388,7 @@ export async function testAlive(browser, origin) {
       features: { eyes: "open", marks: "none" },
       alive: { motions: ["blink"] },
     });
+    window.timedPlayer = player;
     player.sequence([{ motion: "blink", duration: 10000 }, "smile"]);
   });
   await timed.clock.runFor(5000);
@@ -296,6 +397,66 @@ export async function testAlive(browser, origin) {
       await timed.locator("[data-rig=blink]").first().getAttribute("opacity"),
     ) < 0.01,
   );
+  await timed.evaluate(() => {
+    window.timedPlayer.stop();
+    window.timedPlayer.play("blink", { delay: 5000, duration: 1000 });
+  });
+  await timed.clock.runFor(5450);
+  assert(
+    Number(
+      await timed.locator("[data-rig=blink]").first().getAttribute("opacity"),
+    ) < 0.01,
+  );
+  await timed.evaluate(() => {
+    const player = window.timedPlayer;
+    player.lookAt(-1, 1);
+    player.configure({ motions: ["think"] });
+    player.stop();
+  });
+  await timed.clock.runFor(8600);
+  assert.match(
+    await timed.locator("[data-rig=left]").getAttribute("transform"),
+    /^translate\(-3/,
+  );
+  await timed.evaluate(() => {
+    const player = window.timedPlayer;
+    player.stop();
+    player.configure({ motions: [], mood: "happy" });
+    player.play("kiss", { intensity: 0.05 });
+  });
+  await timed.clock.runFor(600);
+  const kissOpacity = async () =>
+    Number(await timed.locator("[data-rig=pucker]").getAttribute("opacity"));
+  assert((await kissOpacity()) > 0 && (await kissOpacity()) < 0.1);
+  await timed.evaluate(() => window.timedPlayer.play("kiss"));
+  await timed.clock.runFor(580);
+  assert((await kissOpacity()) > 0.95);
+  await timed.evaluate(() => window.timedPlayer.play("laugh"));
+  await timed.clock.runFor(380);
+  assert((await kissOpacity()) < 0.05);
+  // Check consecutive eyelid curves as the wink transitions into a smile.
+  await timed.evaluate(() => {
+    const p = window.timedPlayer;
+    p.configure({ mood: "neutral" });
+    p.reset();
+    p.play("wink");
+  });
+  const curves = [];
+  for (let i = 0; i < 24; i++) {
+    await timed.clock.runFor(16);
+    curves.push(
+      await timed.evaluate(() =>
+        Number(
+          window.timedPlayer.svg
+            .querySelector('[data-rig="blink"]')
+            .nextElementSibling.getAttribute("d")
+            .split(" ")[2],
+        ),
+      ),
+    );
+  }
+  assert(Math.min(...curves) < 0);
+  assert(curves.slice(1).every((v, i) => Math.abs(v - curves[i]) < 2));
   await timed.evaluate(() => {
     const host = document.createElement("section");
     document.body.prepend(host);
@@ -310,6 +471,55 @@ export async function testAlive(browser, origin) {
   await timed.evaluate(() => window.avatar.setMood("neutral"));
   await timed.clock.runFor(3200);
   assert.equal(await idleMouth.getAttribute("opacity"), "0");
+  // Standalone delays allow automation, even if an idle action has the same name.
+  await timed.evaluate(() => {
+    const p = window.avatar;
+    p.configure({ motions: ["smile"] });
+    p.reset();
+    p.play("yawn", { delay: 10000 });
+  });
+  const tongue = timed.locator("section [data-rig=tongue]");
+  await timed.clock.runFor(3300);
+  assert(await tongue.getAttribute("d"));
+  await timed.clock.runFor(5100);
+  assert.equal(await idleMouth.getAttribute("opacity"), "1");
+  assert.equal(await tongue.getAttribute("d"), "");
+  await timed.clock.runFor(2900);
+  assert(await tongue.getAttribute("d"));
+  await timed.setContent(custom);
+  await timed.waitForFunction(
+    () => document.querySelector("dots-avatar").controller,
+  );
+  const playback = () =>
+    timed.evaluate(
+      () => document.querySelector("dots-avatar").controller.playback,
+    );
+  assert((await playback()).waiting);
+  await timed.clock.runFor(450);
+  assert.equal((await playback()).motion, "nod");
+  assert(!(await playback()).waiting);
+  await timed.clock.runFor(600);
+  assert.equal((await playback()).motion, "smile");
+  await timed.clock.runFor(800);
+  assert((await playback()).waiting);
+  await timed.evaluate(() => {
+    const el = document.querySelector("dots-avatar");
+    window.ends = 0;
+    el.addEventListener("dots-sequence-end", () => window.ends++);
+    el.stop();
+    el.sequence([{ motion: "kiss", duration: 900 }]);
+  });
+  await timed.clock.runFor(300);
+  assert(
+    Number(
+      await timed
+        .locator("dots-avatar [data-rig=cheeks]")
+        .getAttribute("opacity"),
+    ) > 0.25,
+  );
+  await timed.clock.runFor(1500);
+  assert.equal(await playback(), undefined);
+  assert.equal(await timed.evaluate(() => window.ends), 1);
   await timed.close();
   assert.deepEqual(errors, []);
   console.log(

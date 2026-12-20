@@ -189,6 +189,7 @@ const alive = alivePanel(
   toggleMotion,
   showEmbed,
   remember,
+  () => state,
 );
 function fromHash() {
   const raw = decodeURIComponent(location.hash.slice(1));

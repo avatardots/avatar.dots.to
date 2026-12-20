@@ -7,6 +7,7 @@ import {
   type Cue,
   type Personality,
 } from "./alive.js";
+import type { Step, SequenceOptions } from "./timeline.js";
 import type { Config } from "./catalog.js";
 
 // Explicit registration keeps the main package safe to import on a server.
@@ -26,6 +27,7 @@ export function registerAvatar() {
         "follow-cursor",
         "paused",
         "sequence",
+        "loop-sequence",
       ];
       private root = this.attachShadow({ mode: "open" });
       private player?: AvatarController;
@@ -59,6 +61,12 @@ export function registerAvatar() {
             .map((m) => m.trim())
             .filter(Boolean) as Motion[];
         if (this.hasAttribute("follow-cursor")) alive.followCursor = true;
+        if (attr("sequence") !== null)
+          options.sequence = attr("sequence")!
+            .split(",")
+            .map((m) => m.trim())
+            .filter(Boolean) as Motion[];
+        if (this.hasAttribute("loop-sequence")) options.loopSequence = true;
         this.player = createAvatar(host, {
           ...options,
           alive,
@@ -69,13 +77,6 @@ export function registerAvatar() {
           maxWidth: "100%",
           height: "auto",
         });
-        if (attr("sequence"))
-          this.player.sequence(
-            attr("sequence")!
-              .split(",")
-              .map((m) => m.trim())
-              .filter(Boolean) as Motion[],
-          );
         this.dispatchEvent(new CustomEvent("ready"));
       }
       attributeChangedCallback() {
@@ -95,6 +96,12 @@ export function registerAvatar() {
       }
       lookAt(x: number, y: number) {
         this.player?.lookAt(x, y);
+      }
+      sequence(items: readonly Step[], options?: SequenceOptions) {
+        this.player?.sequence(items, options);
+      }
+      stop() {
+        this.player?.stop();
       }
       pause() {
         this.player?.pause();

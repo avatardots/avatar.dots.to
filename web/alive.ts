@@ -1,27 +1,12 @@
+import { Play, Code, CirclePause } from "lucide";
+import { generateRig, type Config } from "../src/index.js";
+import { bindRig } from "../src/rig.js";
+import { sequenceEditor } from "./sequence.js";
 import {
-  Eye,
-  EyeClosed,
-  ScanEye,
-  Smile,
-  Laugh,
-  Moon,
-  Frown,
-  ChevronsDown,
-  MoveHorizontal,
-  MoveDiagonal,
-  ArrowUpFromLine,
-  PartyPopper,
-  Bed,
-  Wind,
-  Sparkles,
-  Play,
-  Code,
-  Plus,
-  X,
-  CirclePause,
-  View,
-} from "lucide";
-import {
+  rest,
+  sample,
+  durations,
+  type Step,
   behavior,
   motions,
   personalities,
@@ -30,26 +15,13 @@ import {
   type Motion,
   type AvatarController,
 } from "../src/alive.js";
-import type { Config } from "../src/index.js";
-
-type Icon = typeof Eye;
-const symbols: Record<Motion, Icon> = {
-  blink: Eye,
-  "double-blink": View,
-  wink: EyeClosed,
-  "look-around": ScanEye,
-  smile: Smile,
-  laugh: Laugh,
-  yawn: Moon,
-  frown: Frown,
-  nod: ChevronsDown,
-  shake: MoveHorizontal,
-  tilt: MoveDiagonal,
-  "raise-brows": ArrowUpFromLine,
-  surprise: Sparkles,
-  celebrate: PartyPopper,
-  sleep: Bed,
-  breathe: Wind,
+type Icon = typeof Play;
+const phase: Partial<Record<Motion, number>> = {
+  "double-blink": 0.19,
+  "look-around": 0.25,
+  nod: 0.17,
+  shake: 0.38,
+  laugh: 0.55,
 };
 const title = (s: string) =>
   s[0].toUpperCase() + s.slice(1).replaceAll("-", " ");
@@ -64,14 +36,57 @@ export function alivePanel(
   toggle: () => void,
   embed: () => void,
   remember: () => void,
+  portrait: () => Config,
 ) {
   let prefs = behavior(),
-    tab = tabs[0],
-    queue: Motion[] = [],
-    selected: Motion = "smile";
+    tab = tabs[0];
   const editor = document.querySelector<HTMLElement>("#editor")!;
   const sub = document.querySelector<HTMLElement>("#sub")!;
   const panel = document.querySelector<HTMLElement>(".panel")!;
+  // The mobile portrait stays pinned above the controls. Browsers can count
+  // a keyboard target behind it as visible when tabbing backwards.
+  panel.addEventListener("focusin", (event) => {
+    const field = event.target;
+    if (
+      !(field instanceof HTMLElement) ||
+      !panel.closest(".editing-alive") ||
+      !field.matches(":focus-visible")
+    )
+      return;
+    const preview = document.querySelector<HTMLElement>("#preview")!;
+    if (getComputedStyle(preview).position !== "sticky") return;
+    const top = field.getBoundingClientRect().top;
+    const edge = preview.getBoundingClientRect().height + 16;
+    if (top < edge) window.scrollBy(0, top - edge);
+  });
+  const sequence = sequenceEditor(
+    editor,
+    icon,
+    player,
+    remember,
+    () => prefs.speed,
+  );
+  function paintSamples() {
+    const state = portrait();
+    editor.querySelectorAll<HTMLElement>(".moves button").forEach((el, i) => {
+      const m = motions[i];
+      el.insertAdjacentHTML(
+        "afterbegin",
+        generateRig({
+          ...state,
+          id: "pose" + i,
+          size: 80,
+          shape: "square",
+          background: "transparent",
+          features: { ...state.features, foreground: "none" },
+        }),
+      );
+      const svg = el.querySelector("svg")!;
+      svg.setAttribute("viewBox", "42 36 156 156");
+      svg.setAttribute("aria-hidden", "true");
+      bindRig(svg)({ ...rest, ...sample(m, phase[m] ?? 0.5) });
+    });
+  }
   function draw() {
     const focused = (document.activeElement as HTMLElement)?.dataset;
     const setting = focused?.setting,
@@ -95,7 +110,7 @@ export function alivePanel(
     const pages = [
       `<div class="alive-pair">${select("personality", "Personality", Object.keys(personalities), prefs.personality)}${select("mood", "Mood", [...moods], prefs.mood)}</div>
        <h3>Try a motion</h3>
-       <div class="moves">${motions.map((m) => `<button data-alive="play:${m}" ${disabled ? "disabled" : ""}>${icon(symbols[m])}${title(m)}</button>`).join("")}</div>`,
+       <div class="moves">${motions.map((m) => `<button data-alive="play:${m}" ${disabled ? "disabled" : ""}>${title(m)}</button>`).join("")}</div>`,
       `<h2>Automatic motions</h2><p>Choose what happens between interactions.</p>
       <div class="auto-list">${motions.map((m) => `<button data-alive="auto:${m}" aria-pressed="${prefs.motions.includes(m)}">${title(m)}</button>`).join("")}</div>
       ${range("frequency", "Frequency", 0.25, 3, 0.25)}${range("speed", "Speed", 0.5, 2, 0.1)}${range("intensity", "Intensity", 0, 1, 0.05)}`,
@@ -105,22 +120,32 @@ export function alivePanel(
        ${select("idleSeconds", "Seconds", ["5", "15", "30", "45", "60", "120"], String(prefs.idleSeconds))}</div>
        <label class="track"><input type="checkbox" data-setting="followCursor" ${prefs.followCursor ? "checked" : ""}>Follow the pointer</label>
        <p>Pointer tracking takes priority over automatic gaze.</p>`,
-      `<h2>Sequence</h2><p>Play up to eight motions in order. The embed runs this sequence once when it loads.</p>
-      <div class="seq">${select("add", "Next motion", motions, selected)}<button data-alive="append" ${queue.length >= 8 ? "disabled" : ""}>${icon(Plus)}Add</button></div>
-      <div class="steps">${queue.map((m, i) => `<button data-alive="remove:${i}" aria-label="Remove step ${i + 1}, ${title(m)}">${i + 1}. ${title(m)} ${icon(X)}</button>`).join("")}</div>
-      <button class="dark" data-alive="run" ${!queue.length || disabled ? "disabled" : ""}>${icon(Play)}Play sequence</button>`,
+      tab === "Sequence" ? sequence.markup(disabled) : "",
     ];
     editor.innerHTML = `<div class="alive-panel">
       ${disabled ? `<div class="motion-note">${media.matches ? "Reduced motion is on. The preview stays still." : "Motion paused. Press Play to preview."}</div>` : ""}
       <div class="alive-body">${pages[tabs.indexOf(tab)]}</div>
       <div class="between settings"><button data-alive="toggle">${icon(enabled() ? CirclePause : Play)}${enabled() ? "Pause" : "Play"}</button>
       <button class="purple" data-alive="embed">${icon(Code)}Embed avatar</button></div></div>`;
-    if (setting || action)
-      panel
-        .querySelector<HTMLElement>(
-          setting ? `[data-setting="${setting}"]` : `[data-alive="${action}"]`,
-        )
-        ?.focus({ preventScroll: true });
+    if (tab === "Playground") paintSamples();
+    sequence.monitor();
+    if (setting || action) {
+      const target = panel.querySelector<HTMLElement>(
+        setting
+          ? `[data-setting="${setting}"]:enabled`
+          : `[data-alive="${action}"]:enabled`,
+      );
+      if (target) target.focus({ preventScroll: true });
+      else if (tab === "Sequence") {
+        const step = editor.querySelector<HTMLButtonElement>(
+          ".steps button[aria-pressed=true]",
+        );
+        (
+          step ??
+          editor.querySelector<HTMLButtonElement>('[data-alive="append"]')
+        )?.focus();
+      }
+    }
   }
   function display(key: string, n: number) {
     return key === "intensity" ? Math.round(n * 100) + "%" : n + "×";
@@ -142,9 +167,24 @@ export function alivePanel(
     const motion = value as Motion;
     switch (key) {
       case "play":
+        player()?.stop();
         player()?.play(motion);
+        editor
+          .querySelectorAll(".moves button")
+          .forEach((b) => b.getAnimations().forEach((a) => a.cancel()));
+        if (!media.matches)
+          button.animate(
+            [
+              { background: "#e1d6ff", offset: 0 },
+              { background: "#eee9ff", offset: 0.8 },
+              { background: "#f7f6f3" },
+            ],
+            durations[motion] / prefs.speed,
+          );
         return;
       case "tab":
+        if (tab === "Sequence" && value !== tab && player()?.playback)
+          player()?.stop();
         tab = value;
         break;
       case "auto":
@@ -156,19 +196,13 @@ export function alivePanel(
             : [...prefs.motions, motion],
         });
         break;
-      case "append":
-        if (queue.length < 8) {
-          remember();
-          queue.push(selected);
-        }
-        break;
-      case "remove":
-        remember();
-        queue.splice(Number(value), 1);
-        break;
       case "run":
-        player()?.sequence(queue);
+      case "stop":
+        sequence.action(key, value);
         return;
+      default:
+        sequence.action(key, value);
+        break;
       case "toggle":
         toggle();
         return;
@@ -186,8 +220,9 @@ export function alivePanel(
     const el = e.target as HTMLInputElement;
     const key = el.dataset.setting;
     if (!key) return;
-    if (key === "add") {
-      selected = el.value as Motion;
+    if (tab === "Sequence") {
+      sequence.input(key, el, el !== dragging);
+      dragging = el.type === "range" ? el : undefined;
       return;
     }
     const value =
@@ -211,27 +246,30 @@ export function alivePanel(
       return prefs;
     },
     get config() {
-      return { alive: prefs, sequence: [...queue] };
+      return { alive: prefs, ...sequence.config };
     },
-    restore(raw: { alive?: Partial<Behavior>; sequence?: Motion[] }) {
+    restore(raw: {
+      alive?: Partial<Behavior>;
+      sequence?: Step[];
+      loopSequence?: boolean;
+    }) {
       const next = behavior(raw.alive);
-      const list = raw.sequence ?? [];
-      if (
-        !Array.isArray(list) ||
-        list.length > 8 ||
-        list.some((m) => !motions.includes(m))
-      )
-        throw Error();
+      sequence.restore(raw);
       prefs = next;
-      queue = [...list];
     },
     snippet(state: Config, size: number) {
-      const config = JSON.stringify({ ...state, size, alive: prefs })
+      const setup = sequence.embed;
+      const config = JSON.stringify({
+        ...state,
+        size,
+        alive: prefs,
+        ...setup.config,
+      })
         .replaceAll("&", "&amp;")
         .replaceAll("'", "&#39;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;");
-      return `<dots-avatar config='${config}'${queue.length ? ` sequence="${queue.join(",")}"` : ""}></dots-avatar>
+      return `<dots-avatar config='${config}'${setup.attributes}></dots-avatar>
 <script defer src="${location.origin}/sdk.js"></script>`;
     },
   };

@@ -7,6 +7,7 @@ export function bindRig(svg: SVGSVGElement) {
   const [head] = all("nod"),
     [hair] = all("rear"),
     lids = all("blink"),
+    [cheeks] = all("cheeks"),
     brows = all("brow");
   const [left] = all("left"),
     [right] = all("right");
@@ -24,6 +25,7 @@ export function bindRig(svg: SVGSVGElement) {
   });
   const [mouth] = all("mouth"),
     [expression] = all("expression"),
+    [kiss] = all("pucker"),
     [lips] = all("lips"),
     [tongue] = all("tongue");
   const ink =
@@ -46,26 +48,50 @@ export function bindRig(svg: SVGSVGElement) {
       shift,
       smile,
       open,
+      asymmetry,
+      pucker,
+      blush,
     } = pose;
     const transform = `translate(${shift} ${lift}) rotate(${tilt} 120 175)`;
     for (const layer of [head, hair]) set(layer, "transform", transform);
-    for (const brow of brows) move(brow, 0, -raise * 5);
+    for (const [i, brow] of brows.entries()) {
+      const arch = asymmetry * (i === 0 ? 1 : -1);
+      set(
+        brow,
+        "transform",
+        `translate(0 ${-raise * 5 - arch * 4}) rotate(${arch * 11})`,
+      );
+    }
+    set(cheeks, "opacity", String(blush * 0.68));
     // The right eye's parent is mirrored. Local motion must be mirrored too.
     if (left) move(left, x * 3.6, y * 2.7);
     if (right) move(right, -x * 3.6, y * 2.7);
     for (const [index, { lid, arc }] of eyes.entries()) {
       const amount = Math.max(close, index === 0 ? wink : 0);
       const closed = Math.max(0, (amount - 0.6) * 2.5);
+      set(arc, "d", `M-7 0Q0 ${5 - 11 * Math.max(0, smile)} 7 0`);
       set(arc, "opacity", String(closed));
       set(lid, "opacity", String(1 - closed));
       set(lid, "transform", `scale(${1 + 0.1 * amount} ${1 - 0.91 * amount})`);
     }
 
     // Crossfade the saved mouth with a curve driven by corner height and jaw opening.
-    const blend = Math.min(1, Math.max(Math.abs(smile), open) * 3);
+    const blend = Math.min(1, Math.max(Math.abs(smile), open, pucker) * 3);
     set(mouth, "opacity", String(1 - blend));
     set(expression, "opacity", String(blend));
     if (!blend) return;
+    // Crossfade the two lip shapes when a kiss overlaps a speaking or smiling pose.
+    const weight = pucker / (pucker + Math.max(Math.abs(smile), open));
+    set(kiss, "opacity", String(weight));
+    set(lips, "opacity", String(1 - weight));
+    set(tongue, "opacity", String(1 - weight));
+    if (pucker > 0)
+      set(
+        kiss,
+        "transform",
+        `scale(${1.5 - 0.5 * pucker} ${0.5 + 0.5 * pucker})`,
+      );
+    if (weight === 1) return;
     const w = 9 + Math.abs(smile) * 5 - open * 2,
       corner = -3.6 * smile;
     const center = smile * 9;

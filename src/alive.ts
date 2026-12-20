@@ -1,3 +1,5 @@
+import { timeline, type SequenceOptions, type Step } from "./timeline.js";
+export * from "./timeline.js";
 import { generateRig, type Options, check } from "./index.js";
 import {
   behavior,
@@ -20,6 +22,8 @@ export * from "./behavior.js";
 export type AliveOptions = Omit<Options, "animated"> & {
   alive?: Partial<Behavior>;
   paused?: boolean;
+  sequence?: readonly Step[];
+  loopSequence?: boolean;
 };
 export type AvatarController = ReturnType<typeof createAvatar>;
 type Playing = Required<Cue> & { start: number; automatic?: boolean };
@@ -30,6 +34,8 @@ let instance = 0;
 // All deadlines use visible, unpaused time. No timers run in the background.
 export function createAvatar(host: Element, options: AliveOptions = {}) {
   let settings = behavior(options.alive);
+  let track = timeline(options.sequence ?? [], { loop: options.loopSequence }),
+    origin = 0;
   const id = options.id ?? "dots" + ++instance;
   host.innerHTML = generateRig({ ...options, id });
   const svg = host.querySelector("svg")!;
@@ -61,7 +67,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       const limit = ["lift", "tilt", "shift"].includes(key) ? 5 : 1;
       checked[key] = bounded(
         pose[key]!,
-        ["open", "wink", "close"].includes(key) ? 0 : -limit,
+        ["open", "wink", "close", "blush", "pucker"].includes(key) ? 0 : -limit,
         limit,
         key,
       );
@@ -79,27 +85,36 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
 
   function start(item: Required<Cue>, automatic = false) {
     if (paused || media.matches || signal.aborted) return;
-    actions = actions.filter((a) => a.motion !== item.motion || a.start > time);
-    const action = { ...item, start: time, automatic };
+    // A reaction can replace a playing gesture without cancelling a scheduled one.
+    if (!automatic)
+      actions = actions.filter(
+        (a) => a.motion !== item.motion || (a.start > time && !item.delay),
+      );
+    const action = { ...item, start: time + item.delay, automatic };
     if (automatic) actions.unshift(action);
     else actions.push(action);
   }
   function play(motion: Motion, params: Omit<Cue, "motion"> = {}) {
     start(cue({ ...params, motion }));
   }
-  function sequence(items: (Cue | Motion)[]) {
-    check(Array.isArray(items) && items.length <= 64, "sequence");
-    const steps = items.map(cue);
+  function sequence(items: readonly Step[], options: SequenceOptions = {}) {
+    const next = timeline(items, options);
     if (paused || media.matches || signal.aborted) return;
-    let at = time;
     actions = [];
-    for (const step of steps) {
-      actions.push({ ...step, start: at });
-      at += step.duration;
-    }
+    track = next;
+    origin = time;
   }
+  function stop() {
+    actions = [];
+    track = timeline([]);
+    schedule();
+  }
+  const position = () => track.at(time - origin);
+  const busy = () => actions.some((a) => a.start <= time);
   function automate() {
     const { motions, idle, idleSeconds } = settings;
+    // Keep an authored sequence's timing (including intentional gaps) intact.
+    if (track.duration) return;
     if (time >= nextBlink) {
       if (
         motions.includes("blink") &&
@@ -114,7 +129,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     }
     if (time >= nextAction) {
       const pool = motions.filter((m) => m !== "blink" && m !== "breathe");
-      if (pool.length && !actions.length)
+      if (pool.length && !busy())
         start(cue(pool[Math.floor(Math.random() * pool.length)]), true);
       nextAction = time + delay(7600);
     }
@@ -122,18 +137,29 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       !idled &&
       idle !== "none" &&
       elapsed - lastActivity >= idleSeconds * 1000 &&
-      !actions.length
+      !busy()
     ) {
       idled = true;
-      play(idle);
+      start(cue(idle), true);
     }
   }
   function tick(now: number) {
+    const runningFrame = frame;
     const dt = last ? Math.min(now - last, 100) : 0;
     last = now;
     elapsed += dt;
     time += dt * settings.speed;
     if (temporary && elapsed >= temporary.until) temporary = undefined;
+    const active = position();
+    if (track.duration && !active) {
+      track = timeline([]);
+      schedule();
+      svg.dispatchEvent(
+        new CustomEvent("dots-sequence-end", { bubbles: true, composed: true }),
+      );
+      if (signal.aborted || paused || media.matches || frame !== runningFrame)
+        return;
+    }
     actions = actions.filter((a) => time < a.start + a.duration);
     automate();
     const pose: Pose = {
@@ -143,18 +169,22 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     if (settings.motions.includes("breathe"))
       pose.lift += -1.1 * (1 - Math.cos((time * Math.PI) / 2100));
     if (gaze) Object.assign(pose, gaze);
-    // Later cues override only their own channels. Unrelated cues run together.
+    // Explicit calls overlay the sequence. Ease each affected channel back
+    // into the mood that is playing underneath, including during interruption.
+    function blend(action: Required<Cue>, phase: number, automatic = false) {
+      const values = sample(action.motion, phase);
+      if ("smile" in values) values.pucker ??= 0;
+      const mix = action.intensity * Math.min(1, phase * 9, (1 - phase) * 9);
+      for (const key of keys) {
+        if (automatic && gaze && (key === "x" || key === "y")) continue;
+        const value = values[key];
+        if (value !== undefined) pose[key] += (value - pose[key]) * mix;
+      }
+    }
+    if (active && !active.waiting) blend(active.step, active.phase);
     for (const action of actions) {
       if (time < action.start) continue;
-      if (action.automatic && gaze && action.motion === "look-around") continue;
-      const t = (time - action.start) / action.duration;
-      const values = sample(action.motion, t);
-      for (const key of keys) {
-        const value = values[key];
-        if (value !== undefined)
-          pose[key] =
-            pose[key] * (1 - action.intensity) + value * action.intensity;
-      }
+      blend(action, (time - action.start) / action.duration, action.automatic);
     }
     Object.assign(pose, driven);
     let changed = false;
@@ -180,9 +210,8 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     if (media.matches || paused) {
       current = { ...rest };
       paint(rest);
-      actions = [];
+      stop();
       temporary = gaze = undefined;
-      schedule();
       activity();
     } else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
   }
@@ -285,6 +314,17 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
   sync();
 
   return {
+    stop,
+    get playback() {
+      const slot = position();
+      if (!slot) return;
+      return {
+        motion: slot.step.motion,
+        index: slot.step.index,
+        waiting: slot.waiting,
+        progress: slot.progress,
+      };
+    },
     svg,
     play,
     sequence,
@@ -302,11 +342,10 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     },
     reset() {
       driven = {};
-      actions = [];
+      stop();
       gaze = temporary = undefined;
       current = { ...rest };
       paint(rest);
-      schedule();
       activity();
     },
     pause() {
@@ -318,6 +357,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       sync();
     },
     destroy() {
+      stop();
       events.abort();
       observer?.disconnect();
       sync();

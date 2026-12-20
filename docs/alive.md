@@ -1,6 +1,6 @@
 # Alive SDK
 
-Use **Alive → Playground** in the studio to audition a mood and a personality. **Autopilot** chooses which actions play on their own and adjusts timing and strength. **Reactions** maps pointer entry, click and inactivity to individual actions. **Sequence** builds an ordered introduction. **Embed avatar** copies HTML for the exact portrait and behavior, including the introduction. Load the script only once per page.
+Use **Alive → Playground** in the studio to audition a mood and a personality. **Autopilot** chooses which actions play on their own and adjusts timing and strength. **Reactions** maps pointer entry, click and inactivity to individual actions. **Sequence** lets you build a one-shot or looping introduction. Choose a preset or add up to eight motions. Select a step to change its position, wait time, duration or strength. Play starts from the beginning. Stop cancels the preview. The time next to Play includes waits and accounts for the speed set in Autopilot. Share links carry these settings too. **Embed avatar** copies HTML for the exact portrait and behavior, including the introduction. Load the script only once per page.
 
 [Watch three example sequences](alive.gif)
 
@@ -18,7 +18,7 @@ The element registers when the script loads. Run commands after the element conn
     helper.play('smile')
     helper.controller.sequence(['wink', 'celebrate'])
 
-The element exposes play, setMood, lookAt, pause and resume. Its controller exposes the complete API. Removing the element cleans up the controller. Changing the attributes recreates it. The optional JSON config attribute accepts the same options as createAvatar. Individual attributes override it. The family attribute sets the illustration style. Use motions="blink,breathe" for an explicit list or motions="" for manual control. Use paused to start still.
+The element exposes play, sequence, stop, setMood, lookAt, pause and resume. Its controller exposes the complete API. Removing the element cleans up the controller. Changing the attributes recreates it. The optional JSON config attribute accepts the same options as createAvatar. Individual attributes override it. The family attribute sets the illustration style. Use motions="blink,breathe" for an explicit list or motions="" for manual control. Add `loop-sequence` to repeat the sequence. Use paused to start still. Pausing discards any sequence, including an initial sequence. Start a new one after resuming.
 
 The script also exposes window.DotsAvatar.createAvatar. To bundle registration yourself, import registerAvatar from `avatar-dots-to/element` and call it in the browser. The same custom element works in framework templates that support native elements.
 
@@ -64,8 +64,10 @@ Personalities supply default automatic motions. Choose calm (the default), curio
 
 | Control | Effect |
 | --- | --- |
-| `play(name, { duration, intensity })` | Trigger a single action. Both options are optional. A new play of the same motion replaces its active cue. |
-| `sequence(items)` | Replace queued and active cues with up to 64 names or cue objects. The studio supports eight steps. |
+| `play(name, { duration, delay, intensity })` | Trigger a single action. All options are optional. A new play of the same motion replaces its active cue. |
+| `sequence(items, { loop })` | Replace queued and active cues with up to 64 names or cue objects. The studio supports eight steps. Repeating is opt-in. |
+| `playback` | Read the current motion, zero-based index, waiting flag and fractional progress through the full sequence. Returns undefined outside a sequence. |
+| `stop()` | Cancel actions and the sequence. Keep the current mood, gaze, reactions and automatic settings. |
 | `setPersonality(name)`, `configure(patch)` | Change defaults, reactions and timing without remounting. |
 | `setMood(name, { duration })` | Set a persistent mood or override it temporarily for the requested milliseconds of active time. |
 | `lookAt(x, y)`, `center()` | Aim within −1 to 1. Positive coordinates mean right and down. Release the target with center. Pointer tracking updates the target on movement. |
@@ -75,12 +77,36 @@ Personalities supply default automatic motions. Choose calm (the default), curio
 All action names work for play, automatic motion lists and reactions.
 
 - **Eyes** — blink, double-blink, wink, look-around, raise-brows
-- **Expression** — smile, laugh, yawn, frown, surprise
+- **Expression** — smile, laugh, yawn, frown, surprise, think, blush, skeptical, kiss
 - **Body and reactions** — breathe, nod, shake, tilt, celebrate, sleep
 
-Durations are 80–60,000 milliseconds before playback speed is applied. Speed ranges from 0.5 to 2. Frequency ranges from 0.25 to 3 and controls gaps between automatic actions. Intensity ranges from 0 to 1. Idle fires once after 2–3,600 seconds without pointer or keyboard activity, then waits for new activity. Hover and click target the SVG. Enter and Space also trigger click. Pointer tracking is opt-in. Coordinates stay on the page.
+Durations are 80–60,000 milliseconds. Each delay is a wait of 0–60,000 milliseconds **before** its motion. Playback speed scales both values. Speed ranges from 0.5 to 2. Frequency ranges from 0.25 to 3 and controls gaps between automatic actions. Intensity ranges from 0 to 1. Idle fires once after 2–3,600 seconds without pointer or keyboard activity, then waits for new activity. Hover and click target the SVG. Enter and Space also trigger click. Pointer tracking is opt-in. Coordinates stay on the page.
 
 A mood is the base pose. Cues can overlap. The latest cue takes precedence on shared channels, then the underlying mood returns. The head faces forward at rest. Closed eyes, an eye patch or sunglasses can hide gaze changes. Each instance has its own IDs, clock and randomized automatic timing. Hidden tabs and offscreen avatars suspend playback. The system reduced-motion preference displays the original still drawing.
+
+## Timing a sequence
+
+In TypeScript, type the list with the SDK’s exported Step type. In JavaScript, omit the import and type annotation.
+
+    import type { Step } from 'avatar-dots-to/alive'
+    const intro: Step[] = [
+      'think',
+      { motion: 'surprise', delay: 200, duration: 900, intensity: 0.8 },
+      'celebrate'
+    ]
+    helper.svg.addEventListener('dots-sequence-end', () => {
+      helper.setMood('happy')
+    }, { once: true })
+    helper.sequence(intro)
+
+To run a repeating sequence instead, use the loop option.
+
+    helper.sequence(['blink', { motion: 'smile', delay: 500 }], { loop: true })
+    // Call helper.stop() to return to automatic behavior.
+
+The `dots-sequence-end` event bubbles through the custom element when a finite sequence completes naturally. Stopping, replacing or cancelling a sequence does not emit it. An explicit play call or a reaction can overlay the sequence. Automatic gestures and idle reactions wait until the sequence finishes. A delayed standalone play call lets both continue during the wait. Breathing and pointer tracking remain active when enabled.
+
+Pass `sequence: intro` and optionally `loopSequence: true` to createAvatar or the React component for playback on mount. For custom rendering tools, `timeline(intro).at(elapsedMs)` returns the step, waiting flag, sequence progress and local phase at a given playback time. It works without a browser.
 
 ## React
 
@@ -105,7 +131,7 @@ The behavior layer samples poses, and the rig applies them to inline SVG groups.
     helper.setPose({ open: 0.6, smile: 0.3 })
     helper.setPose({}) // release external control
 
-Use 0–1 for open, close and wink, −1 to 1 for x, y, brows and smile, and −5 to 5 for tilt (degrees), lift and shift (SVG units). This is an extension point for a future speech or tracking adapter. The SDK does not access the microphone, process audio or include an AI service.
+Use 0–1 for open, close, wink, blush and pucker, −1 to 1 for x, y, brows, asymmetry and smile, and −5 to 5 for tilt (degrees), lift and shift (SVG units). This is an extension point for a future speech or tracking adapter. The SDK does not access the microphone, process audio or include an AI service.
 
 ## Image-only environments
 
