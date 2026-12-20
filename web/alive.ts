@@ -1,5 +1,5 @@
 import { Play, Code, CirclePause } from "lucide";
-import { generateRig, type Config } from "../src/index.js";
+import { generateRig, type Resolved as Config } from "../src/index.js";
 import { bindRig } from "../src/rig.js";
 import { sequenceEditor } from "./sequence.js";
 import {
@@ -8,7 +8,10 @@ import {
   durations,
   type Step,
   behavior,
-  motions,
+  motionsFor,
+  adaptMotion,
+  events,
+  type CompanionEvent,
   personalities,
   moods,
   type Behavior,
@@ -19,6 +22,9 @@ type Icon = typeof Play;
 const phase: Partial<Record<Motion, number>> = {
   "double-blink": 0.19,
   "look-around": 0.25,
+  scan: 0.28,
+  glitch: 0.35,
+  wobble: 0.3,
   nod: 0.17,
   shake: 0.38,
   laugh: 0.55,
@@ -65,9 +71,11 @@ export function alivePanel(
     player,
     remember,
     () => prefs.speed,
+    () => motionsFor(portrait().collection),
   );
   function paintSamples() {
     const state = portrait();
+    const motions = motionsFor(state.collection);
     editor.querySelectorAll<HTMLElement>(".moves button").forEach((el, i) => {
       const m = motions[i];
       el.insertAdjacentHTML(
@@ -82,9 +90,12 @@ export function alivePanel(
         }),
       );
       const svg = el.querySelector("svg")!;
-      svg.setAttribute("viewBox", "42 36 156 156");
+      if (!state.collection) svg.setAttribute("viewBox", "42 36 156 156");
       svg.setAttribute("aria-hidden", "true");
-      bindRig(svg)({ ...rest, ...sample(m, phase[m] ?? 0.5) });
+      bindRig(svg)({
+        ...rest,
+        ...sample(m, phase[m] ?? 0.5, state.collection),
+      });
     });
   }
   function draw() {
@@ -106,6 +117,7 @@ export function alivePanel(
           `<button data-alive="tab:${t}" aria-pressed="${t === tab}">${t}</button>`,
       )
       .join("");
+    const motions = motionsFor(portrait().collection);
     const reactionChoices = ["none", ...motions];
     const pages = [
       `<div class="alive-pair">${select("personality", "Personality", Object.keys(personalities), prefs.personality)}${select("mood", "Mood", [...moods], prefs.mood)}</div>
@@ -119,7 +131,7 @@ export function alivePanel(
        ${select("idle", "After inactivity", reactionChoices, prefs.idle)}
        ${select("idleSeconds", "Seconds", ["5", "15", "30", "45", "60", "120"], String(prefs.idleSeconds))}</div>
        <label class="track"><input type="checkbox" data-setting="followCursor" ${prefs.followCursor ? "checked" : ""}>Follow the pointer</label>
-       <p>The eyes follow the pointer, then return to the viewer when it stops.</p>`,
+       <p>The eyes follow the pointer, then return to the viewer when it stops.</p><h3>Try an app event</h3><div class="auto-list">${events.map((e) => `<button data-alive="event:${e}" ${disabled ? "disabled" : ""}>${title(e)}</button>`).join("")}</div>`,
       tab === "Sequence" ? sequence.markup(disabled) : "",
     ];
     editor.innerHTML = `<div class="alive-panel">
@@ -166,6 +178,9 @@ export function alivePanel(
     const [key, value] = button.dataset.alive!.split(":");
     const motion = value as Motion;
     switch (key) {
+      case "event":
+        player()?.react(value as CompanionEvent);
+        return;
       case "play":
         player()?.stop();
         player()?.play(motion);
@@ -241,6 +256,25 @@ export function alivePanel(
   });
   return {
     draw,
+    adapt(collection: Config["collection"]) {
+      const map = (m: Motion) => adaptMotion(m, collection);
+      const reaction = (m: Motion | "none") => (m === "none" ? m : map(m));
+      prefs = behavior({
+        ...prefs,
+        motions: prefs.motions.map(map),
+        click: reaction(prefs.click),
+        hover: reaction(prefs.hover),
+        idle: reaction(prefs.idle),
+      });
+      const current = sequence.config;
+      sequence.restore({
+        ...current,
+        sequence: current.sequence.map((s) => ({
+          ...s,
+          motion: map(s.motion),
+        })),
+      });
+    },
     get settings() {
       return prefs;
     },

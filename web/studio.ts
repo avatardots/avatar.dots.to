@@ -1,5 +1,10 @@
 import { generateLoop } from "../src/loop.js";
-import { createAvatar, type AvatarController } from "../src/alive.js";
+import {
+  createAvatar,
+  personalities,
+  type Personality,
+  type AvatarController,
+} from "../src/alive.js";
 import { alivePanel } from "./alive.js";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
@@ -7,6 +12,7 @@ import "./style.css";
 import {
   createElement,
   Smile,
+  PawPrint,
   Activity,
   Scissors,
   Shirt,
@@ -44,7 +50,6 @@ import {
   parse,
   serialize,
   catalog,
-  parts,
   palettes,
   colors,
   styles,
@@ -52,8 +57,18 @@ import {
   shapes,
   openMouth,
   closedEyes,
-  type Config,
-  type Part,
+  type Resolved as Config,
+  type Options,
+  type Selection,
+  type FeatureKey as Part,
+  type Collection,
+  collections,
+  traits,
+  choices,
+  companionStyles,
+  companionPalette,
+  speciesColor,
+  isCompanion,
   type Color,
 } from "../src/index.js";
 const $ = <T extends HTMLElement = HTMLElement>(s: string) =>
@@ -68,7 +83,7 @@ const icon = (name: typeof Smile) =>
 const btn = (a: string, label: string, img: typeof Smile, on = false) =>
   `<button data-a="${a}" ${a.startsWith("shape:") ? `aria-pressed="${on}"` : ""} aria-label="${label}" title="${label}" class="icon ${on ? "on" : ""}">${icon(img)}</button>`;
 const dialog = $<HTMLDialogElement>("dialog");
-const categories: Record<string, [typeof Smile, Part[]]> = {
+const humanCategories: Record<string, [typeof Smile, Part[]]> = {
   Face: [
     Smile,
     [
@@ -90,7 +105,34 @@ const categories: Record<string, [typeof Smile, Part[]]> = {
   Backdrop: [Image, ["background", "pattern", "foreground"]],
   Alive: [Activity, []],
 };
+type Groups = typeof humanCategories;
+const groups: Record<Collection, Groups> = {
+  humans: humanCategories,
+  critters: {
+    Animal: [PawPrint, ["species", "ears", "fur", "tail", "whiskers", "snout"]],
+    Face: [Smile, ["eyes", "mouth", "cheeks"]],
+    Outfit: [Shirt, ["accessory"]],
+  },
+  bots: {
+    Body: [SquareRoundCorner, ["body", "antenna", "side", "insignia"]],
+    Screen: [Smile, ["panel", "eyes", "mouth", "cheeks"]],
+  },
+  blobs: {
+    Body: [SquareRoundCorner, ["body", "arms", "feet", "finish"]],
+    Face: [Smile, ["eyes", "mouth", "cheeks"]],
+    Style: [Glasses, ["accessory"]],
+  },
+};
+for (const name of ["critters", "bots", "blobs"] as const)
+  Object.assign(groups[name], {
+    Backdrop: humanCategories.Backdrop,
+    Alive: humanCategories.Alive,
+  });
+let categories = humanCategories;
 const names: Partial<Record<Part, string>> = {
+  body: "Silhouette",
+  side: "Side panels",
+  insignia: "Badge",
   face: "Face shape",
   hair: "Hairstyle",
   beard: "Facial hair",
@@ -106,6 +148,9 @@ const title = (s: string) =>
   s[0].toUpperCase() + s.slice(1).replaceAll("-", " ");
 const label = (p: Part) => names[p] ?? title(p);
 const tones: Partial<Record<Part, Color>> = {
+  species: "skin",
+  body: "skin",
+  fur: "skin",
   face: "skin",
   neck: "skin",
   hair: "hair",
@@ -153,7 +198,7 @@ const initial = resolve({
     jewelry: "hoop",
   },
 });
-let state = initial,
+let state: Config = initial,
   animated = true,
   cat = "Face",
   part: Part = "face",
@@ -162,8 +207,62 @@ let state = initial,
 type Snapshot = ReturnType<typeof snapshot>;
 const past: Snapshot[] = [],
   future: Snapshot[] = [];
-const locks = new Set<Part>();
-const colorLocks = new Set<Color>();
+const lockSets = new Map(
+  collections.map((key) => [
+    key,
+    { parts: new Set<Part>(), colors: new Set<Color>() },
+  ]),
+);
+let locks = lockSets.get("humans")!.parts,
+  colorLocks = lockSets.get("humans")!.colors;
+const current = () => state.collection ?? "humans";
+let looks = new Map<Collection, Config>();
+const pool = (): string[] => {
+  const map: Partial<Record<Part, string[]>> = isCompanion(state)
+    ? {
+        ...choices(state.collection),
+        background: catalog.background,
+        foreground: catalog.foreground,
+        pattern: catalog.pattern,
+      }
+    : catalog;
+  return map[part]!;
+};
+const selection = (config: Config): Selection => config.features;
+function compatibleStyle(style: Config["style"]) {
+  return companionStyles.some((s) => s === style) ? style : "pop";
+}
+function selectCollection(key: Collection) {
+  if (key === current()) return;
+  const saved = looks.get(key);
+  const { seed, shape, colors, features, offset } = state;
+  const next =
+    saved?.seed === seed
+      ? saved
+      : resolve({
+          collection: key,
+          seed,
+          version: saved?.version ?? 3,
+          // Introduce each collection in color from the untouched Pepper example.
+          style:
+            saved?.style ??
+            (state === initial ? "pop" : compatibleStyle(state.style)),
+          shape,
+          offset,
+          colors: {
+            accent: colors.accent,
+            background: colors.background,
+            ink: colors.ink,
+          },
+          features: {
+            background: features.background,
+            pattern: features.pattern,
+            foreground: features.foreground,
+          },
+        });
+  if (saved && saved !== next) preserveLocks(next, saved);
+  commit(next);
+}
 let timer = 0;
 function notify(s: string) {
   $("#status").textContent = s;
@@ -221,11 +320,31 @@ const url = () =>
   "#" +
   encodeURIComponent(JSON.stringify({ ...state, ...alive.config }));
 const seed = () => Math.random().toString(36).slice(2, 10);
-function snapshot() {
-  return { state, ...alive.config };
+function snapshot(reset = false) {
+  // Locks are editing preferences. Only a reset modifies them through history.
+  return {
+    state,
+    looks: new Map(looks),
+    resetLocks: reset ? structuredClone(lockSets) : undefined,
+    ...alive.config,
+  };
+}
+function setPortrait(next: Config) {
+  if (state.collection !== next.collection) looks.set(current(), state);
+  state = next;
 }
 function restore(entry: Snapshot) {
+  if (entry.resetLocks) {
+    for (const [key, old] of entry.resetLocks) {
+      const lock = lockSets.get(key)!;
+      lock.parts.clear();
+      lock.colors.clear();
+      old.parts.forEach((k) => lock.parts.add(k));
+      old.colors.forEach((k) => lock.colors.add(k));
+    }
+  }
   state = entry.state;
+  looks = new Map(entry.looks);
   alive.restore(entry);
   render();
 }
@@ -236,22 +355,39 @@ function remember(previous: Snapshot = snapshot()) {
   $<HTMLButtonElement>("[data-a=undo]").disabled = false;
   $<HTMLButtonElement>("[data-a=redo]").disabled = true;
 }
-function commit(next: Config, previous: Snapshot = snapshot()) {
+function commit(next: Options, previous: Snapshot = snapshot()) {
   remember(previous);
-  state = resolve(next);
+  const resolved = next === initial ? initial : resolve(next);
+  if (state.collection !== resolved.collection)
+    alive.adapt(resolved.collection);
+  setPortrait(resolved);
   render();
 }
 function randomize(s: string) {
   const next = resolve({
     seed: s,
+    collection: state.collection,
     version: state.version,
     style: state.style,
     shape: state.shape,
     offset: state.offset,
   });
-  for (const k of parts) if (locks.has(k)) next.features[k] = state.features[k];
+  preserveLocks(next, state);
+  commit(next);
+}
+function preserveLocks(next: Config, previous: Config) {
+  const { parts: locks, colors: colorLocks } = lockSets.get(
+    next.collection ?? "humans",
+  )!;
+  for (const k of locks) selection(next)[k] = selection(previous)[k];
+  if (
+    isCompanion(next) &&
+    next.collection === "critters" &&
+    locks.has("species")
+  )
+    next.colors.skin = speciesColor(next.features.species!);
   for (const k of colors)
-    if (colorLocks.has(k)) next.colors[k] = state.colors[k];
+    if (colorLocks.has(k)) next.colors[k] = previous.colors[k];
   if (
     locks.has("hat") &&
     next.features.hat !== "none" &&
@@ -270,7 +406,6 @@ function randomize(s: string) {
     next.features.background === "transparent"
   )
     next.features.background = "solid";
-  commit(next);
 }
 function change(v: string) {
   const features = { ...state.features, [part]: v };
@@ -285,11 +420,21 @@ function change(v: string) {
   )
     features.background = "solid";
   if (part === "extra" && v === "headphones") features.hat = "none";
-  commit({ ...state, features });
+  commit({
+    ...state,
+    features,
+    colors:
+      part === "species" && !colorLocks.has("skin")
+        ? { ...state.colors, skin: speciesColor(v) }
+        : state.colors,
+  });
 }
 function choose(p: Part) {
   part = p;
-  tone = tones[p] ?? "accent";
+  tone =
+    isCompanion(state) && p === "eyes" && state.collection !== "bots"
+      ? "ink"
+      : (tones[p] ?? "accent");
   render();
 }
 const demo: Record<string, Config["style"]> = {
@@ -332,8 +477,21 @@ function thumbnail(v: string, n: number) {
       pattern: part === "pattern" ? v : "none",
     },
   });
+  if (isCompanion(config)) {
+    if (part === "species" && !colorLocks.has("skin"))
+      config.colors.skin = speciesColor(v);
+    if (part === "pattern")
+      config.features = { ...config.features, background: "solid", pattern: v };
+    const art = svg({ ...config, id: "thumb" + n, size: 96 });
+    return ["eyes", "mouth", "cheeks", "whiskers"].includes(part)
+      ? art.replace(
+          "0 0 240 240",
+          part === "mouth" ? "76 102 88 88" : "60 61 120 120",
+        )
+      : art;
+  }
   if (part === "pattern")
-    config.features = { ...state.features, pattern: v, background: "solid" };
+    Object.assign(config.features, { pattern: v, background: "solid" });
   if (
     [
       "face",
@@ -384,7 +542,27 @@ function render() {
     document.activeElement instanceof HTMLElement
       ? document.activeElement.dataset.a
       : undefined;
-  const y = $(".grid")?.scrollTop || 0;
+  const changed = categories !== groups[current()];
+  const y = changed ? 0 : $(".grid")?.scrollTop || 0;
+  if (changed) {
+    categories = groups[current()];
+    const lock = lockSets.get(current())!;
+    locks = lock.parts;
+    colorLocks = lock.colors;
+    if (cat !== "Alive") cat = Object.keys(categories)[0];
+    part = categories[Object.keys(categories)[0]][1][0];
+    tone = "skin";
+    inspiration();
+  }
+  document
+    .querySelectorAll<HTMLElement>("#collections button")
+    .forEach((el) =>
+      el.setAttribute(
+        "aria-pressed",
+        String(el.dataset.a === "collection:" + current()),
+      ),
+    );
+  $("#collections").classList.toggle("paused", !animated);
   preview();
   $("#tabs").innerHTML = Object.entries(categories)
     .map(
@@ -409,29 +587,53 @@ function render() {
         `<button data-a="part:${p}" aria-pressed="${p === part}">${label(p)}${locks.has(p) ? icon(Lock) : ""}</button>`,
     )
     .join("");
-  const vals = catalog[part],
-    cur = state.features[part];
+  const vals = pool(),
+    cur = selection(state)[part];
+  const companion = isCompanion(state);
+  const family = companion ? companionStyles : styles;
+  const colorName = (k: Color) =>
+    companion && k === "skin"
+      ? current() === "critters"
+        ? "Fur color"
+        : "Body color"
+      : companion && k === "iris"
+        ? "Display color"
+        : k === "skin"
+          ? "Skin tone"
+          : title(k) + " color";
   const activeColors = colors.filter((k) =>
-    state.style === "ink"
-      ? k === "background" || k === "iris"
-      : state.style !== "dots" || k !== "iris",
+    companion
+      ? k === "background" ||
+        (k === "iris" &&
+          ((current() === "bots" && selection(state).panel !== "light") ||
+            ["wide", "spark"].includes(state.features.eyes))) ||
+        (state.style !== "ink" && ["skin", "ink", "accent"].includes(k))
+      : state.style === "ink"
+        ? k === "background" || k === "iris"
+        : state.style !== "dots" || k !== "iris",
   );
   if (!activeColors.includes(tone)) tone = activeColors[0];
+  const swatches =
+    companion && tone in companionPalette
+      ? companionPalette[tone as keyof typeof companionPalette]
+      : palettes[tone];
   const note =
-    state.style === "pixel"
-      ? "Pixel uses stepped contours and simplified eyes and noses."
-      : state.style === "ink"
-        ? "Ink fixes the drawing colors. You can change the background and irises."
-        : state.style === "dots"
-          ? "Dots simplifies eyes and uses a fixed nose and pupils. Switch to Pop for finer details."
-          : "";
+    companion && state.style === "ink"
+      ? "Ink fixes the outlines and base coat. Choose Pop to edit the full palette."
+      : state.style === "pixel"
+        ? "Pixel uses stepped contours and simplified eyes and noses."
+        : state.style === "ink"
+          ? "Ink fixes the drawing colors. You can change the background and irises."
+          : state.style === "dots"
+            ? "Dots simplifies eyes and uses a fixed nose and pupils. Switch to Pop for finer details."
+            : "";
   $("#editor").innerHTML = `
 ${note ? `<small class="style-note">${note}</small>` : ""}
 <div class="between"><h2>${label(part)}</h2><div class="row">${btn("reroll", "Randomize " + label(part), Dices)}${btn("lock", locks.has(part) ? "Unlock feature" : "Lock feature", locks.has(part) ? Lock : LockOpen, locks.has(part))}</div></div>
 <div class="grid">${vals.map((v, n) => `<button data-a="set:${v}" title="${title(v)}" aria-label="${title(v)}" aria-pressed="${cur === v}">${thumbnail(v, n)}${cur === v ? "<i>" + icon(Check) + "</i>" : ""}</button>`).join("")}</div>
-<div class="between colors"><select data-a="palette" aria-label="Palette">${activeColors.map((k) => `<option value="${k}" ${tone === k ? "selected" : ""}>${k === "skin" ? "Skin tone" : title(k) + " color"}</option>`).join("")}</select>${btn("lockColor", colorLocks.has(tone) ? "Unlock color" : "Lock color", colorLocks.has(tone) ? Lock : LockOpen, colorLocks.has(tone))}</div>
-<div class="swatches">${palettes[tone].map((v) => `<button data-a="color:${v}" aria-label="${tone} #${v}" aria-pressed="${state.colors[tone] === v}" style="background:#${v}"></button>`).join("")}<label title="Custom color">${icon(Plus)}<input data-a="custom" type="color" aria-label="Custom color" value="#${state.colors[tone]}"></label></div>
-<div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${styles.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${classicStyle(state.style) ? `<button data-a="edition" title="Switch drawing version" aria-label="Switch from Art ${state.version} to Art ${state.version === 3 ? 2 : 3}">Art ${state.version}</button>` : ""}</div>
+<div class="between colors"><select data-a="palette" aria-label="Palette">${activeColors.map((k) => `<option value="${k}" ${tone === k ? "selected" : ""}>${colorName(k)}</option>`).join("")}</select>${btn("lockColor", colorLocks.has(tone) ? "Unlock color" : "Lock color", colorLocks.has(tone) ? Lock : LockOpen, colorLocks.has(tone))}</div>
+<div class="swatches">${swatches.map((v) => `<button data-a="color:${v}" aria-label="${tone} #${v}" aria-pressed="${state.colors[tone] === v}" style="background:#${v}"></button>`).join("")}<label title="Custom color">${icon(Plus)}<input data-a="custom" type="color" aria-label="Custom color" value="#${state.colors[tone]}"></label></div>
+<div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${family.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${!companion && classicStyle(state.style) ? `<button data-a="edition" title="Switch drawing version" aria-label="Switch from Art ${state.version} to Art ${state.version === 3 ? 2 : 3}">Art ${state.version}</button>` : ""}</div>
 <div class="row">${btn("position", "Adjust face position", SlidersHorizontal)}${shapes.map((k, n) => btn("shape:" + k, title(k) + " crop", [Square, Circle, SquareRoundCorner][n], state.shape === k)).join("")}</div></div>`;
   $(".grid").scrollTop = y;
   if (focused)
@@ -444,12 +646,92 @@ function modal(heading: string, body: string) {
   dialog.innerHTML = `<div class="between"><h2 id="heading">${heading}</h2>${btn("close", "Close", X)}</div>${body}`;
   dialog.showModal();
 }
+let filter: {
+  collection: Collection;
+  style: Config["style"];
+  species: string;
+  personality: Personality;
+  version: Config["version"];
+};
+let example: AvatarController | undefined;
+function galleryConfig(seed: string) {
+  const { collection, style, version, species } = filter;
+  return resolve({
+    collection,
+    seed,
+    style,
+    version,
+    species: species || undefined,
+  });
+}
 function gallery() {
+  example?.destroy();
+  const { collection, style, species, personality } = filter;
+  const field = (
+    key: string,
+    name: string,
+    values: readonly string[],
+    value: string,
+  ) =>
+    `<label>${name}<select data-filter="${key}">${values.map((v) => `<option value="${v}" ${value === v ? "selected" : ""}>${v ? title(v) : "All animals"}</option>`).join("")}</select></label>`;
   modal(
     "Gallery",
-    `<div class="gallery">${Array.from({ length: 16 }, (_, n) => `<button data-a="pick:gallery${page * 16 + n}" aria-label="Edit avatar ${n + 1}">${svg({ version: state.version, seed: "gallery" + (page * 16 + n), id: "g" + n, style: state.style })}</button>`).join("")}</div><div class="between"><button data-a="next" class="dark">More portraits</button><button data-a="zip">Download 16 SVGs</button></div>`,
+    `<div class="filters">${field("collection", "Collection", collections, collection)}${field("style", "Style", collection === "humans" ? styles : companionStyles, style)}${collection === "critters" ? field("species", "Species", ["", ...traits.critters.species], species) : ""}${field("personality", "Personality", Object.keys(personalities), personality)}</div>
+ <div class="gallery">${Array.from({ length: 16 }, (_, n) => {
+   const seed = "gallery" + (page * 16 + n);
+   return `<button data-a="pick:${seed}" aria-label="Edit avatar ${n + 1}">${svg({ ...galleryConfig(seed), id: "g" + n })}</button>`;
+ }).join(
+   "",
+ )}</div><div class="between"><button data-a="next" class="dark">More portraits</button><button data-a="zip">Download 16 SVGs</button></div>`,
   );
 }
+dialog.addEventListener("close", () => {
+  example?.destroy();
+  example = undefined;
+});
+function animateExample(event: Event) {
+  const button = (event.target as Element).closest<HTMLElement>(
+    ".gallery button",
+  );
+  if (!button || !animated || button.contains(example?.svg ?? null)) return;
+  const prev = example?.svg.parentElement;
+  example?.destroy();
+  if (prev)
+    prev.innerHTML = svg({
+      ...galleryConfig(prev.dataset.a!.split(":")[1]),
+      id: "g" + Array.from(prev.parentElement!.children).indexOf(prev),
+    });
+  example = createAvatar(button, {
+    ...galleryConfig(button.dataset.a!.split(":")[1]),
+    alive: { personality: filter.personality },
+  });
+  example.play(exampleMotion(filter.personality));
+}
+function exampleMotion(personality: Personality) {
+  return (
+    personalities[personality].find((x) => x !== "blink" && x !== "breathe") ??
+    "blink"
+  );
+}
+dialog.addEventListener("pointerover", animateExample);
+dialog.addEventListener("focusin", animateExample);
+dialog.addEventListener("change", (e) => {
+  const field = e.target as HTMLSelectElement,
+    key = field.dataset.filter;
+  if (!key) return;
+  filter = { ...filter, [key]: field.value };
+  if (key === "collection") {
+    filter.species = "";
+    filter.style = compatibleStyle(filter.style);
+  }
+  filter.version =
+    filter.collection === "humans" && classicStyle(filter.style)
+      ? state.version
+      : 3;
+  // Keep the same 16 seeds while comparing collections and behaviors.
+  gallery();
+  dialog.querySelector<HTMLElement>('[data-filter="' + key + '"]')?.focus();
+});
 function exporting() {
   modal(
     "Download avatar",
@@ -550,9 +832,7 @@ document.addEventListener("click", async (event) => {
             seed + ".svg",
             strToU8(
               svg({
-                version: state.version,
-                seed,
-                style: state.style,
+                ...galleryConfig(seed),
                 size: 512,
               }),
             ),
@@ -566,6 +846,14 @@ document.addEventListener("click", async (event) => {
       break;
     }
     case "gallery":
+      filter = {
+        collection: current(),
+        style: state.style,
+        version: state.version,
+        species: "",
+        personality: alive.settings.personality,
+      };
+      page = 0;
       gallery();
       break;
     case "next":
@@ -597,6 +885,9 @@ document.addEventListener("click", async (event) => {
     case "copycode":
       await copy($("pre").textContent!);
       break;
+    case "collection":
+      selectCollection(v as Collection);
+      break;
     case "cat":
       cat = v;
       if (v === "Alive") {
@@ -623,8 +914,8 @@ document.addEventListener("click", async (event) => {
       toggle(colorLocks, tone);
       break;
     case "reroll": {
-      const pool = catalog[part].filter((k) => k !== state.features[part]);
-      change(pool[Math.floor(Math.random() * pool.length)]);
+      const available = pool().filter((k) => k !== selection(state)[part]);
+      change(available[Math.floor(Math.random() * available.length)]);
       break;
     }
     case "shuffle":
@@ -642,33 +933,50 @@ document.addEventListener("click", async (event) => {
       randomize($<HTMLInputElement>("#seedbar input").value);
       break;
     case "demo":
-    case "pick":
-      dialog.close();
       commit(
         resolve({
-          version: a === "pick" ? state.version : 3,
+          collection: current(),
+          version: 3,
           seed: v,
-          style: a === "pick" ? state.style : demo[v],
+          style: state.collection ? "pop" : demo[v],
         }),
       );
       break;
+    case "pick": {
+      dialog.close();
+      const previous = snapshot();
+      if (filter.personality !== alive.settings.personality)
+        alive.restore({
+          ...alive.config,
+          alive: {
+            ...alive.settings,
+            personality: filter.personality,
+            motions: undefined,
+          },
+        });
+      commit(galleryConfig(v), previous);
+      break;
+    }
     case "reset":
-      locks.clear();
-      colorLocks.clear();
-      remember();
+      remember(snapshot(true));
+      looks.clear();
+      for (const lock of lockSets.values()) {
+        lock.parts.clear();
+        lock.colors.clear();
+      }
       alive.restore({});
       state = initial;
       render();
       break;
     case "undo":
       if (past.length) {
-        future.push(snapshot());
+        future.push(snapshot(!!past.at(-1)?.resetLocks));
         restore(past.pop()!);
       }
       break;
     case "redo":
       if (future.length) {
-        past.push(snapshot());
+        past.push(snapshot(!!future.at(-1)?.resetLocks));
         restore(future.pop()!);
       }
       break;
@@ -747,13 +1055,22 @@ $("#seedbar").addEventListener("keydown", (e) => {
 $('[data-a="export"]').insertAdjacentHTML("afterbegin", icon(Download));
 $('[data-a="shuffle"]').insertAdjacentHTML("afterbegin", icon(Shuffle));
 $("[data-a=reset]").insertAdjacentHTML("afterbegin", icon(RotateCcw));
-$("#inspire").innerHTML =
-  `<div class="between"><h3>Try a look</h3><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${Object.keys(
-    demo,
-  )
-    .map(
-      (s, n) =>
-        `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ version: 3, seed: s, style: demo[s], id: "demo" + n })}</button>`,
+function inspiration() {
+  $("#inspire").innerHTML =
+    `<div class="between"><h3>Try a look</h3><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${Object.keys(
+      demo,
     )
-    .join("")}</div>`;
+      .map(
+        (s, n) =>
+          `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ version: 3, seed: s, collection: state.collection, style: state.collection ? "pop" : demo[s], id: "demo" + n })}</button>`,
+      )
+      .join("")}</div>`;
+}
+$("#collections").innerHTML = collections
+  .map(
+    (key, i) =>
+      `<button data-a="collection:${key}" aria-label="${title(key)}">${generateLoop({ collection: key, id: "range" + i, version: 3, seed: ["gallery10", "Look0", "Look0", "Look3"][i], features: { background: "transparent", foreground: "none", ...(i === 1 ? { species: "fox" } : i === 2 ? { body: "rounded-square" } : i === 3 ? { body: "star", accessory: "none", eyes: "oval" } : {}) }, size: 54 })}<span>${title(key)}</span></button>`,
+  )
+  .join("");
+inspiration();
 render();

@@ -1,3 +1,4 @@
+import { drawCompanion } from "./companion.js";
 import {
   pixelEyes,
   pixelNoses,
@@ -15,6 +16,7 @@ import {
   closedEyes,
   type Options,
   type Part,
+  isCompanion,
 } from "./catalog.js";
 export * from "./catalog.js";
 const seq = (n: number, fn: (i: number) => string) =>
@@ -60,8 +62,8 @@ export function generateRig(o: Options) {
 function draw(o: Options, rigged: boolean) {
   const target = (name: string, art: string) =>
     rigged ? `<g data-rig="${name}">${art}</g>` : art;
-  const { version, features: f, colors: c, style, shape, offset } = resolve(o),
-    i = (key: Part) => catalog[key].indexOf(f[key]);
+  const config = resolve(o);
+  const { version, colors: c, style, shape, offset } = config;
   const size = o.size ?? 256,
     id = o.id ?? "av";
   check(Number.isInteger(size) && size >= 16 && size <= 2048, "size");
@@ -113,6 +115,143 @@ function draw(o: Options, rigged: boolean) {
       : o.animated
         ? `<g class="${id}-${name}">${body}</g>`
         : body;
+  const puff = (x: number, y: number, R: number) =>
+    at(x, y, radial(9, dot(0, -R * 0.69, R * 0.45, H)) + dot(0, 0, R * 0.8, H));
+  const flower = radial(6, dot(0, -5, 4, white)) + dot(0, 0, 4, A);
+  function scene() {
+    const f = config.features;
+    const sceneIndex = (key: "background" | "pattern" | "foreground") =>
+      catalog[key].indexOf(f[key]);
+    const bg = sceneIndex("background");
+    const rays = (n: number) =>
+      at(120, 120, radial(n, p("M0 0L-19 -200H26Z", white)));
+    const sky = [
+      "",
+      dot(120, 118, 107, white),
+      dot(120, 205, 127, A),
+      pair(dot(0, 228, 138, A)),
+      rect(0, 0, 120, 240, 0, A),
+      p("M0 0L240 240H0Z", white),
+      rect(0, 78, 240, 100, 0, white),
+      dot(200, 40, 67, white),
+      rays(14),
+      rect(10, 10, 220, 220, 30, "none", 12),
+      rect(0, 133, 240, 110, 0, A),
+      p("M0 60Q120 139 240 60V240H0Z", white),
+      rect(28, 16, 184, 340, 92, white),
+      rect(18, 18, 204, 204, 8, A),
+      p("M0 200H40V150H100V100H180V50H240V240H0Z", white),
+      p("M0 180L120 0L240 180Z", A),
+      at(
+        120,
+        120,
+        seq(6, (l) => e(0, 0, 35 + l * 21, 35 + l * 21, "none", 9)),
+      ),
+      group("rotate(-45 120 120)", e(120, 120, 151, 64, "none", 14)),
+      rect(0, 92, 240, 56, 0, A) + rect(92, 0, 56, 240, 0, A),
+      p("M0 0L120 240L240 0Z", white),
+      at(120, 240, radial(20, p("M0 0L-20 -300H25Z", A))),
+      p("M0 130Q180 2 240 160V240H0Z", white),
+      p("M0 180L240 80V240H0Z", A),
+      dot(0, 0, 116, A) + dot(240, 240, 124, white),
+      pair(puff(0, 160, 63)),
+      seq(16, (l) =>
+        dot(30 + (l % 4) * 60, 30 + Math.floor(l / 4) * 60, 29, white),
+      ),
+      at(120, 120, radial(9, e(0, -69, 28, 77, white))),
+      p("M120 0L240 120L120 240L0 120Z", white),
+      rays(7),
+      seq(8, (l) => e(0, 240, 80 + l * 38, 80 + l * 38, "none", 14)),
+      "",
+    ][bg];
+    const pattern = [
+      dot(12, 12, 2, K),
+      line("M0 24V0H24"),
+      line("M8 12H16M12 8V16"),
+      e(12, 12, 6, 6, "none", 2),
+      line("M7 9L17 14", 3),
+      line("M0 24L24 0", 4),
+      rect(0, 0, 12, 12, 0, K) + rect(12, 12, 12, 12, 0, K),
+      at(12, 12, p(star, K)),
+      dot(6, 5, 3, K) + p("M13 18L15 10L20 17Z", K),
+      rect(6, 0, 6, 24, 0, K),
+      line("M0 6Q12 28 24 6"),
+      dot(5, 5, 4, K) + dot(15, 15, 7, K),
+      line("M0 12Q6 0 12 12T24 12"),
+      p("M12 3L18 12L12 21L6 12Z", K),
+      line("M8 8L16 16M8 16L16 8"),
+      "",
+    ][sceneIndex("pattern")];
+    if (pattern)
+      defs += `<pattern id="${id}-tile" patternUnits="userSpaceOnUse" width="24" height="24">${pattern}</pattern>`;
+    const landscape: Record<string, string> = {
+      sunrise:
+        dot(168, 84, 48, white) +
+        p("M0 105Q44 89 119 121T240 105V240H0Z", A) +
+        p("M0 158Q103 198 240 124V240H0Z", K),
+      hills:
+        p("M0 109Q50 56 136 120T240 80V240H0Z", white) +
+        p("M0 167Q76 105 145 146T240 123V240H0Z", A),
+      peak:
+        p("M0 161L39 66L94 141L183 51L240 130V240H0Z", K) +
+        p("M22 108L39 66L62 105L41 94Z", white) +
+        dot(212, 37, 19, white),
+      moon:
+        dot(188, 53, 35, white) +
+        dot(175, 41, 33, B) +
+        at(38, 66, p(star, white)) +
+        at(206, 118, p(star, white)),
+      cloud:
+        pair(at(0, 73, p("M-5 0Q15 -11 18 2Q37 -8 42 13H-5Z", white))) +
+        pair(at(0, 120, p("M-2 0Q9 -9 14 2Q30 -5 29 10H-5Z", white))),
+    };
+    const background =
+      f.background === "transparent"
+        ? ""
+        : rect(0, 0, 240, 240, 0, B) +
+          `<g opacity=".38">${art && Object.hasOwn(landscape, f.background) ? landscape[f.background] : sky}</g>` +
+          (pattern
+            ? `<g opacity=".13">${rect(0, 0, 240, 240, 0, "url(#" + id + "-tile)")}</g>`
+            : "");
+    const deco = [
+      p(star, white, 1.8),
+      radial(5, line("M0 -3V-10", 2.4)),
+      p(heart, pink, 2),
+      p(bolt, A, 2),
+      p("M0 -10L3 -4L10 -3L5 2L6 9L0 6L-7 9L-5 2L-10 -3L-3 -4Z", A, 2),
+      e(0, 0, 11, 6, "none", 2) + dot(9, 3, 3, white),
+      flower,
+      line("M-6 7V-7H6", 4),
+      dot(0, 0, 5, white) + line("M3 -4L10 -12M6 1L12 -7"),
+      p("M0 -8Q-12 8 0 8T0 -8", mono ? A : "#75bcf2", 2),
+      dot(-4, 5, 4, K) + line("M0 5V-9L7 -7", 3),
+      e(0, 0, 8, 8, white, 2) + dot(2, -2, 2, A),
+      "",
+    ][sceneIndex("foreground")];
+    const foreground =
+      at(27, 92, deco) +
+      at(210, 152, scale(0.85, 0.85, deco)) +
+      at(35, 163, scale(0.58, 0.58, deco));
+    define(
+      "crop",
+      shape === "circle"
+        ? dot(120, 120, 120, K)
+        : rect(0, 0, 240, 240, shape === "square" ? 0 : 46, K),
+    );
+    const anim = o.animated
+      ? `<style>@media(prefers-reduced-motion:no-preference){.${id}-blink{transform-box:fill-box;transform-origin:center;animation:${id}B 5s infinite}${modern ? "." + id + "-rear," : ""}.${id}-nod{transform-origin:120px 190px;animation:${id}N 8s ease-in-out infinite}@keyframes ${id}B{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes ${id}N{0%,36%,60%,100%{transform:${modern ? "translateY(0)" : "rotate(0)"}}48%{transform:${modern ? "translateY(-1.5px)" : "rotate(2deg)"}}}}</style>`
+      : "";
+
+    return { background, foreground, anim };
+  }
+  if (isCompanion(config)) {
+    const { background, foreground, anim } = scene();
+    const character = drawCompanion(config, id, motion, rigged);
+    const drawing = background + character.body + foreground;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 240 240" data-collection="${config.collection}" stroke="${K}" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${config.features.species ?? config.features.body} avatar"><defs>${defs}${character.defs}</defs>${anim}${clip("crop", drawing)}</svg>`;
+  }
+  const f = config.features;
+  const i = (key: Part) => catalog[key].indexOf(f[key]);
   const j = i("face");
   const [w, h, a, b] = [
     [60, 67, 48, 30],
@@ -703,8 +842,6 @@ function draw(o: Options, rigged: boolean) {
   const r = i("hair"),
     hat = i("hat");
   const hair = (d: string) => p(d, H, modern ? 2.3 : 3);
-  const puff = (x: number, y: number, R: number) =>
-    at(x, y, radial(9, dot(0, -R * 0.69, R * 0.45, H)) + dot(0, 0, R * 0.8, H));
   const locks = (n: number, len: number, width: number) =>
     pair(
       seq(n, (k) =>
@@ -997,7 +1134,6 @@ function draw(o: Options, rigged: boolean) {
             )
         : "");
 
-  const flower = radial(6, dot(0, -5, 4, white)) + dot(0, 0, 4, A);
   const moon = p("M2 -8A8 8 0 1 0 8 4Q-4 6 2 -8", A);
   const jewel = pair(
     at(
@@ -1287,125 +1423,7 @@ function draw(o: Options, rigged: boolean) {
       } as Record<number, string>
     )[extra] ?? at(165, 226, accessory);
 
-  const bg = i("background");
-  const rays = (n: number) =>
-    at(120, 120, radial(n, p("M0 0L-19 -200H26Z", white)));
-  const sky = [
-    "",
-    dot(120, 118, 107, white),
-    dot(120, 205, 127, A),
-    pair(dot(0, 228, 138, A)),
-    rect(0, 0, 120, 240, 0, A),
-    p("M0 0L240 240H0Z", white),
-    rect(0, 78, 240, 100, 0, white),
-    dot(200, 40, 67, white),
-    rays(14),
-    rect(10, 10, 220, 220, 30, "none", 12),
-    rect(0, 133, 240, 110, 0, A),
-    p("M0 60Q120 139 240 60V240H0Z", white),
-    rect(28, 16, 184, 340, 92, white),
-    rect(18, 18, 204, 204, 8, A),
-    p("M0 200H40V150H100V100H180V50H240V240H0Z", white),
-    p("M0 180L120 0L240 180Z", A),
-    at(
-      120,
-      120,
-      seq(6, (l) => e(0, 0, 35 + l * 21, 35 + l * 21, "none", 9)),
-    ),
-    group("rotate(-45 120 120)", e(120, 120, 151, 64, "none", 14)),
-    rect(0, 92, 240, 56, 0, A) + rect(92, 0, 56, 240, 0, A),
-    p("M0 0L120 240L240 0Z", white),
-    at(120, 240, radial(20, p("M0 0L-20 -300H25Z", A))),
-    p("M0 130Q180 2 240 160V240H0Z", white),
-    p("M0 180L240 80V240H0Z", A),
-    dot(0, 0, 116, A) + dot(240, 240, 124, white),
-    pair(puff(0, 160, 63)),
-    seq(16, (l) =>
-      dot(30 + (l % 4) * 60, 30 + Math.floor(l / 4) * 60, 29, white),
-    ),
-    at(120, 120, radial(9, e(0, -69, 28, 77, white))),
-    p("M120 0L240 120L120 240L0 120Z", white),
-    rays(7),
-    seq(8, (l) => e(0, 240, 80 + l * 38, 80 + l * 38, "none", 14)),
-    "",
-  ][bg];
-  const pattern = [
-    dot(12, 12, 2, K),
-    line("M0 24V0H24"),
-    line("M8 12H16M12 8V16"),
-    e(12, 12, 6, 6, "none", 2),
-    line("M7 9L17 14", 3),
-    line("M0 24L24 0", 4),
-    rect(0, 0, 12, 12, 0, K) + rect(12, 12, 12, 12, 0, K),
-    at(12, 12, p(star, K)),
-    dot(6, 5, 3, K) + p("M13 18L15 10L20 17Z", K),
-    rect(6, 0, 6, 24, 0, K),
-    line("M0 6Q12 28 24 6"),
-    dot(5, 5, 4, K) + dot(15, 15, 7, K),
-    line("M0 12Q6 0 12 12T24 12"),
-    p("M12 3L18 12L12 21L6 12Z", K),
-    line("M8 8L16 16M8 16L16 8"),
-    "",
-  ][i("pattern")];
-  if (pattern)
-    defs += `<pattern id="${id}-tile" patternUnits="userSpaceOnUse" width="24" height="24">${pattern}</pattern>`;
-  const landscape: Record<string, string> = {
-    sunrise:
-      dot(168, 84, 48, white) +
-      p("M0 105Q44 89 119 121T240 105V240H0Z", A) +
-      p("M0 158Q103 198 240 124V240H0Z", K),
-    hills:
-      p("M0 109Q50 56 136 120T240 80V240H0Z", white) +
-      p("M0 167Q76 105 145 146T240 123V240H0Z", A),
-    peak:
-      p("M0 161L39 66L94 141L183 51L240 130V240H0Z", K) +
-      p("M22 108L39 66L62 105L41 94Z", white) +
-      dot(212, 37, 19, white),
-    moon:
-      dot(188, 53, 35, white) +
-      dot(175, 41, 33, B) +
-      at(38, 66, p(star, white)) +
-      at(206, 118, p(star, white)),
-    cloud:
-      pair(at(0, 73, p("M-5 0Q15 -11 18 2Q37 -8 42 13H-5Z", white))) +
-      pair(at(0, 120, p("M-2 0Q9 -9 14 2Q30 -5 29 10H-5Z", white))),
-  };
-  const background =
-    f.background === "transparent"
-      ? ""
-      : rect(0, 0, 240, 240, 0, B) +
-        `<g opacity=".38">${art && Object.hasOwn(landscape, f.background) ? landscape[f.background] : sky}</g>` +
-        (pattern
-          ? `<g opacity=".13">${rect(0, 0, 240, 240, 0, "url(#" + id + "-tile)")}</g>`
-          : "");
-  const deco = [
-    p(star, white, 1.8),
-    radial(5, line("M0 -3V-10", 2.4)),
-    p(heart, pink, 2),
-    p(bolt, A, 2),
-    p("M0 -10L3 -4L10 -3L5 2L6 9L0 6L-7 9L-5 2L-10 -3L-3 -4Z", A, 2),
-    e(0, 0, 11, 6, "none", 2) + dot(9, 3, 3, white),
-    flower,
-    line("M-6 7V-7H6", 4),
-    dot(0, 0, 5, white) + line("M3 -4L10 -12M6 1L12 -7"),
-    p("M0 -8Q-12 8 0 8T0 -8", mono ? A : "#75bcf2", 2),
-    dot(-4, 5, 4, K) + line("M0 5V-9L7 -7", 3),
-    e(0, 0, 8, 8, white, 2) + dot(2, -2, 2, A),
-    "",
-  ][i("foreground")];
-  const foreground =
-    at(27, 92, deco) +
-    at(210, 152, scale(0.85, 0.85, deco)) +
-    at(35, 163, scale(0.58, 0.58, deco));
-  define(
-    "crop",
-    shape === "circle"
-      ? dot(120, 120, 120, K)
-      : rect(0, 0, 240, 240, shape === "square" ? 0 : 46, K),
-  );
-  const anim = o.animated
-    ? `<style>@media(prefers-reduced-motion:no-preference){.${id}-blink{transform-box:fill-box;transform-origin:center;animation:${id}B 5s infinite}${modern ? "." + id + "-rear," : ""}.${id}-nod{transform-origin:120px 190px;animation:${id}N 8s ease-in-out infinite}@keyframes ${id}B{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes ${id}N{0%,36%,60%,100%{transform:${modern ? "translateY(0)" : "rotate(0)"}}48%{transform:${modern ? "translateY(-1.5px)" : "rotate(2deg)"}}}}</style>`
-    : "";
+  const { background, foreground, anim } = scene();
   const dark = !ink && parseInt(c.skin.slice(0, 2), 16) < 120;
   // Reserve space inside a dense beard for the mouth, including at the
   // maximum feature offset. Closed expressions still read on black hair.

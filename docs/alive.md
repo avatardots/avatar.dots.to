@@ -4,6 +4,51 @@ Use **Alive → Playground** in the studio to audition a mood and a personality.
 
 [Compare three synchronized sequences](alive-2.gif)
 
+## Collections and app events
+
+    <dots-avatar collection="critters" species="fox" seed="Blue"
+      personality="curious" sequence="ear-twitch,tail-wag"></dots-avatar>
+    <script defer src="https://avatar.dots.to/sdk.js"></script>
+
+The element exposes `react(event)` and the controller provides the same method. For an empty element with the ID `assistant`, use the browser SDK as follows.
+
+    const bot = DotsAvatar.createAvatar({
+      collection: 'bots',
+      seed: 'Blue',
+      personality: 'cheerful',
+      features: { body: 'rounded-square', eyes: 'led', antenna: 'spring' }
+    })
+    bot.mount('#assistant')
+    bot.followCursor(true)
+    bot.play('boot-up')
+
+    // In a handler when work starts
+    bot.setMood('thinking')
+    bot.react('loading')
+
+    // When the operation succeeds
+    bot.setMood('happy')
+    bot.react('success')
+
+Call `destroy()` when the character is removed. The original `createAvatar(element, options)` signature works with every collection. The optional nested `alive.personality` takes precedence over the top-level shortcut. React and the HTML element accept the same collection choices. For more than one custom feature on the element, pass the studio's generated JSON in `config`.
+
+| Event | Humans | Critters | Bots | Blobs |
+| --- | --- | --- | --- | --- |
+| message-received | raise-brows | ear-twitch | boot-up | wobble |
+| loading | think | sniff | processing | stretch |
+| success | smile | tail-wag | charging | bounce |
+| error | frown | frown | glitch | squish |
+| user-idle | sleep | purr | sleep | sleep |
+| achievement-unlocked | celebrate | celebrate | celebrate | split |
+
+Each event plays once. Use a looping sequence for a longer wait. The shared `celebrate` gesture also wags a critter's tail, lights a bot's panel or bounces a blob. Each collection offers a different list through `motionsFor(collection)`.
+
+- Critters add `ear-twitch`, `tail-wag`, `sniff`, `pant` and `purr`.
+- Bots add `boot-up`, `scan`, `glitch`, `charging` and `processing`.
+- Blobs add `squish`, `stretch`, `bounce`, `wobble` and `split`.
+
+Switching collections in the editor translates unsupported cues into shared gestures. For example, a tail wag becomes a celebration. Undo restores the original sequence. Standalone looping SVGs keep the three ambient motions described below. Interactive reactions and full choreography need the SDK.
+
 ## Alive 2
 
 Expressions use the selected mouth’s width, curve, corner heights and tooth treatment. During a tilt the hair and dangling earrings trail the head, while shoulder motion stays small. The saved artwork stays still on pause or reduced motion. All drawing versions use the current interactive player.
@@ -34,7 +79,7 @@ Build and install the local package as described in the [README](../README.md#ty
 
     import { createAvatar } from 'avatar-dots-to/alive'
 
-    const helper = createAvatar(document.querySelector('#portrait'), {
+    const helper = createAvatar(document.querySelector('#portrait')!, {
       seed: 'fox',
       version: 3,
       style: 'pop',
@@ -67,7 +112,7 @@ Build and install the local package as described in the [README](../README.md#ty
 
 ## Behavior and motion
 
-Personalities supply default automatic motions. Choose calm (the default), curious, cheerful, sleepy, energetic, shy, professional, mischievous or custom. Each profile is an editable list. Passing an explicit motions array replaces it. Use an empty array to turn off all automatic actions. Event reactions are independent and default to none. Selecting a different profile resets the automatic list. Moods are neutral, happy, curious, sleepy, excited, sad and surprised.
+Personalities supply default automatic motions. Choose calm (the default), curious, cheerful, sleepy, energetic, shy, professional, mischievous or custom. Each profile is an editable list. Passing an explicit motions array replaces it. Use an empty array to turn off all automatic actions. Event reactions are independent and default to none. Selecting a different profile resets the automatic list. Moods are neutral, happy, curious, thinking, sleeping, sleepy, excited, sad and surprised.
 
 | Control | Effect |
 | --- | --- |

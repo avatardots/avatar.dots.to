@@ -1,4 +1,4 @@
-import { check } from "./catalog.js";
+import { check, type Collection } from "./catalog.js";
 
 export const durations = {
   blink: 190,
@@ -21,13 +21,87 @@ export const durations = {
   blush: 2300,
   skeptical: 1650,
   kiss: 1250,
+  "ear-twitch": 770,
+  "tail-wag": 1640,
+  sniff: 1050,
+  pant: 1900,
+  purr: 2100,
+  "boot-up": 1500,
+  scan: 1750,
+  glitch: 820,
+  charging: 1950,
+  processing: 2100,
+  squish: 900,
+  stretch: 1010,
+  bounce: 1350,
+  wobble: 1260,
+  split: 1750,
 };
 export type Motion = keyof typeof durations;
 export const motions = Object.keys(durations) as Motion[];
+const special = {
+  critters: ["ear-twitch", "tail-wag", "sniff", "pant", "purr"],
+  bots: ["boot-up", "scan", "glitch", "charging", "processing"],
+  blobs: ["squish", "stretch", "bounce", "wobble", "split"],
+} as const;
+const fallback: Partial<Record<Motion, Motion>> = {
+  "ear-twitch": "raise-brows",
+  "tail-wag": "celebrate",
+  sniff: "think",
+  pant: "laugh",
+  purr: "smile",
+  "boot-up": "surprise",
+  scan: "look-around",
+  glitch: "shake",
+  charging: "breathe",
+  processing: "think",
+  squish: "blink",
+  stretch: "yawn",
+  bounce: "celebrate",
+  wobble: "shake",
+  split: "surprise",
+};
+const shared = motions.filter((m) => !Object.hasOwn(fallback, m));
+export function motionsFor(collection: Collection = "humans"): Motion[] {
+  return collection === "humans"
+    ? [...shared]
+    : [...special[collection], ...shared];
+}
+// Keep authored timelines playable when switching to another anatomy.
+export function adaptMotion(
+  m: Motion,
+  collection: Collection = "humans",
+): Motion {
+  return motionsFor(collection).includes(m) ? m : (fallback[m] ?? m);
+}
+export const events = [
+  "message-received",
+  "loading",
+  "success",
+  "error",
+  "user-idle",
+  "achievement-unlocked",
+] as const;
+export type CompanionEvent = (typeof events)[number];
+export function eventMotion(
+  event: CompanionEvent,
+  collection: Collection = "humans",
+): Motion {
+  check(events.includes(event), "event");
+  const choices: Record<Collection, Motion[]> = {
+    humans: ["raise-brows", "think", "smile", "frown", "sleep", "celebrate"],
+    critters: ["ear-twitch", "sniff", "tail-wag", "frown", "purr", "celebrate"],
+    bots: ["boot-up", "processing", "charging", "glitch", "sleep", "celebrate"],
+    blobs: ["wobble", "stretch", "bounce", "squish", "sleep", "split"],
+  };
+  return choices[collection][events.indexOf(event)];
+}
 export const moods = [
   "neutral",
   "happy",
   "curious",
+  "thinking",
+  "sleeping",
   "sleepy",
   "excited",
   "sad",
@@ -140,13 +214,36 @@ export const rest = {
   rightBrow: 0,
   sway: 0,
   pucker: 0,
+  twitch: 0,
+  wag: 0,
+  sniff: 0,
+  squash: 0,
+  split: 0,
+  scan: 0,
+  light: 0,
+  charge: 0,
+  glitch: 0,
 };
-type SecondaryChannels = "leftBrow" | "rightBrow" | "sway";
+type SecondaryChannels =
+  | "twitch"
+  | "wag"
+  | "sniff"
+  | "squash"
+  | "split"
+  | "scan"
+  | "light"
+  | "charge"
+  | "glitch"
+  | "leftBrow"
+  | "rightBrow"
+  | "sway";
 // Keep complete poses authored for the original SDK assignable.
 export type Pose = Omit<typeof rest, SecondaryChannels> &
   Partial<Pick<typeof rest, SecondaryChannels>>;
 export const moodPoses: Record<Mood, Partial<Pose>> = {
   neutral: {},
+  thinking: { x: 0.8, y: -0.88, brows: 0.25, asymmetry: 0.7, tilt: -3 },
+  sleeping: { close: 1, lift: 2, tilt: 3 },
   happy: { smile: 0.86, brows: 0.25, blush: 0.36 },
   curious: { brows: 0.52, asymmetry: 0.75, tilt: 2.5 },
   sleepy: { close: 0.56, brows: -0.35, lift: 1.8 },
@@ -163,10 +260,88 @@ const ease = (n: number) => {
 const hold = (t: number, attack = 0.21, release = 0.25) =>
   ease(Math.min(t / attack, (1 - t) / release));
 const blink = (t: number) => hold(t, 0.38, 0.5);
-export function sample(motion: Motion, t: number): Partial<Pose> {
+export function sample(
+  motion: Motion,
+  t: number,
+  collection: Collection = "humans",
+): Partial<Pose> {
   const pulse = wave(t) ** 2,
     arc = hold(t);
   switch (motion) {
+    case "ear-twitch":
+      return {
+        twitch: wave(t * 5) * arc,
+        brows: 0.45 * pulse,
+        tilt: 1.6 * pulse,
+      };
+    case "tail-wag":
+      return {
+        wag: wave(t * 7) * arc,
+        smile: arc,
+        shift: 1.3 * wave(t * 7) * arc,
+      };
+    case "sniff":
+      return { sniff: wave(t * 5) * arc, lift: -2 * pulse, y: -0.45 * arc };
+    case "pant":
+      return {
+        smile: arc,
+        open: (0.62 + 0.32 * wave(t * 9)) * arc,
+        lift: 1.8 * wave(t * 9) * arc,
+      };
+    case "purr":
+      return {
+        close: 0.92 * arc,
+        smile: 0.76 * arc,
+        shift: 1.7 * wave(t * 17) * arc,
+        tilt: 3 * pulse,
+      };
+    case "boot-up":
+      return {
+        close: hold(t, 0.13, 0.61),
+        light: arc,
+        lift: 4 * wave(t * 2) * arc,
+        brows: arc,
+      };
+    case "scan":
+      return { scan: (t * 2 - 1) * arc, light: arc, y: (t * 2 - 1) * arc };
+    case "glitch":
+      return {
+        glitch: arc * wave(t * 13),
+        shift: 4 * wave(t * 13) * arc,
+        asymmetry: arc,
+      };
+    case "charging":
+      return {
+        charge: Math.min(1, t * 1.35) * hold(t, 0.08, 0.14),
+        light: pulse,
+        smile: pulse,
+      };
+    case "processing":
+      return {
+        x: arc * wave(t * 4),
+        y: -arc * Math.cos(t * 4 * Math.PI),
+        light: arc * (0.55 + 0.45 * wave(t * 5)),
+        brows: pulse,
+      };
+    case "squish":
+      return { squash: arc, close: pulse, blush: arc };
+    case "stretch":
+      return { squash: -arc, y: -pulse, open: 0.72 * arc };
+    case "bounce":
+      return {
+        lift: -5 * Math.abs(wave(t * 3)) * arc,
+        squash: Math.cos(t * 6 * Math.PI) * arc,
+        smile: arc,
+      };
+    case "wobble":
+      return {
+        tilt: 5 * wave(t * 5) * arc,
+        squash: 0.38 * wave(t * 6) * arc,
+        shift: 3 * wave(t * 5) * arc,
+      };
+    case "split":
+      return { split: arc, open: 0.56 * pulse, brows: arc };
+
     case "blink":
       return { close: blink(t) };
     case "double-blink":
@@ -253,6 +428,13 @@ export function sample(motion: Motion, t: number): Partial<Pose> {
       };
     case "celebrate":
       return {
+        ...(collection === "critters"
+          ? { wag: wave(t * 7) * arc, twitch: 0.7 * wave(t * 3) * arc }
+          : collection === "bots"
+            ? { light: arc * (0.7 + 0.3 * wave(t * 5)), charge: arc }
+            : collection === "blobs"
+              ? { squash: 0.75 * Math.cos(t * 6 * Math.PI) * arc }
+              : {}),
         smile: arc,
         open: 0.54 * arc,
         blush: 0.72 * arc,

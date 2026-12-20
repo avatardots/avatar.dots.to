@@ -439,3 +439,16 @@ test("Pixel highlights stay distinct on narrow eyes", async () => {
       assert.equal(outputs.size, catalog.pupils.length, `${eyes} at ${size}`);
     }
 });
+
+test("700 Art 3 still and animated human SVGs retain production bytes", () => {
+  const hash = createHash("sha256");
+  for (const style of styles)
+    for (let i = 0; i < 100; i++)
+      hash.update(
+        svg({ seed: "check" + i, style, version: 3, animated: i % 2 === 0 }),
+      );
+  assert.equal(
+    hash.digest("hex"),
+    "6031f987eed6496783488cbf2b484ce1d354404fa8a6e63ab046525102fddae2",
+  );
+});

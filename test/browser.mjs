@@ -1,3 +1,4 @@
+import { testCollections } from "./collections-browser.mjs";
 import { testAlive } from "./alive-browser.mjs";
 import { unzipSync } from "fflate";
 import { chromium } from "playwright";
@@ -264,6 +265,7 @@ try {
   console.log("100 SVGs loaded in " + (Date.now() - t) + "ms", errors);
   assert.deepEqual(errors, []);
   await testAlive(browser, origin);
+  await testCollections(browser, origin);
 } finally {
   server.close();
   await browser.close();

@@ -1,3 +1,4 @@
+import { bindCompanion } from "./companion-rig.js";
 import { mouthProfile } from "./lips.js";
 import type { Pose } from "./behavior.js";
 
@@ -5,6 +6,7 @@ import type { Pose } from "./behavior.js";
 export function bindRig(svg: SVGSVGElement) {
   const all = (name: string) =>
     Array.from(svg.querySelectorAll<SVGElement>(`[data-rig="${name}"]`));
+  if (svg.dataset.collection) return bindCompanion(svg.dataset.collection, all);
   const [head] = all("nod"),
     [hair] = all("rear"),
     [shoulders] = all("shoulders"),

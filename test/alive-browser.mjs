@@ -564,6 +564,29 @@ export async function testAlive(browser, origin) {
       );
     }
   }
+  await timed.evaluate(() => {
+    const player = window.avatar;
+    player.reset();
+    player.configure({ mood: "sleeping", motions: ["blink", "double-blink"] });
+  });
+  await timed.clock.runFor(250);
+  await timed.evaluate(() => {
+    window.opened = false;
+    const eye = window.avatar.svg.querySelector('[data-rig="blink"]');
+    const observer = new MutationObserver(() => {
+      if (Number(eye.getAttribute("opacity")) > 0) window.opened = true;
+    });
+    observer.observe(eye, { attributes: true, attributeFilter: ["opacity"] });
+  });
+  await timed.clock.runFor(9800);
+  assert.equal(await timed.evaluate(() => window.opened), false);
+  await timed.evaluate(() => {
+    const player = window.avatar;
+    player.reset();
+    player.configure({ mood: "thinking", personality: "curious" });
+  });
+  await timed.clock.runFor(530);
+  assert.match(await transform("left"), /^translate\(2/);
   await timed.setContent(custom);
   await timed.waitForFunction(
     () => document.querySelector("dots-avatar").controller,

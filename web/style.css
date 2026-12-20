@@ -969,3 +969,82 @@ dialog pre {
     row-gap: 12px;
   }
 }
+#collections {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: min(760px, 92%);
+  margin: 22px auto 0;
+}
+#collections button {
+  gap: 10px;
+  height: 66px;
+  padding: 0 12px 0 4px;
+  background: white;
+  border-radius: 20px;
+  border: 1px solid #e6e3df;
+  font-size: 16px;
+}
+#collections svg {
+  width: 53px;
+  height: 53px;
+}
+#collections [aria-pressed="true"] {
+  color: #5224c6;
+  background: #f0ebff;
+  box-shadow: inset 0 0 0 1px #7041ed;
+  border-color: #7041ed;
+}
+#collections button:hover {
+  border-color: #936eff;
+}
+main {
+  margin-top: 24px;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+  margin: 12px 0;
+}
+.filters label {
+  font-size: 13px;
+  font-weight: 650;
+}
+.filters select {
+  margin-top: 3px;
+  display: block;
+  width: 100%;
+  padding: 7px;
+}
+@media (max-width: 760px) {
+  #collections {
+    max-width: 540px;
+    margin-top: 12px;
+    gap: 5px;
+  }
+  #collections button {
+    height: 74px;
+    font-size: 12px;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 0 7px;
+    border-radius: 14px;
+  }
+  #collections svg {
+    width: 45px;
+    height: 45px;
+  }
+  main {
+    margin-top: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active {
+    transform: none;
+  }
+}
+
+#collections.paused svg * {
+  animation: none !important;
+}

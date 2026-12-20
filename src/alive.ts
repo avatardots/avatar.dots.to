@@ -3,6 +3,9 @@ export * from "./timeline.js";
 import { generateRig, type Options, check } from "./index.js";
 import {
   behavior,
+  adaptMotion,
+  eventMotion,
+  type CompanionEvent,
   bounded,
   cue,
   moods,
@@ -21,6 +24,7 @@ export * from "./behavior.js";
 
 export type AliveOptions = Omit<Options, "animated"> & {
   alive?: Partial<Behavior>;
+  personality?: Personality;
   paused?: boolean;
   sequence?: readonly Step[];
   loopSequence?: boolean;
@@ -32,18 +36,34 @@ const clamp = (n: number) => Math.max(-1, Math.min(1, n));
 let instance = 0;
 
 // All deadlines use visible, unpaused time. No timers run in the background.
-export function createAvatar(host: Element, options: AliveOptions = {}) {
-  let settings = behavior(options.alive);
+export function createAvatar(
+  target: Element | AliveOptions,
+  setup: AliveOptions = {},
+) {
+  // An iframe's elements have their own constructor. Check the DOM node kind.
+  const isHost = (value: Element | AliveOptions): value is Element =>
+    "nodeType" in value &&
+    value.nodeType === 1 &&
+    typeof value.querySelector === "function";
+  const mounted = isHost(target);
+  const host = mounted ? target : document.createElement("span");
+  const options = mounted ? setup : target;
+  const collection = options.collection ?? "humans";
+  let settings = behavior({
+    personality: options.personality,
+    ...options.alive,
+  });
   let track = timeline(options.sequence ?? [], { loop: options.loopSequence }),
     origin = 0;
   const id = options.id ?? "dots" + ++instance;
   host.innerHTML = generateRig({ ...options, id });
   const svg = host.querySelector("svg")!;
+  const label = svg.getAttribute("aria-label")!;
   const paint = bindRig(svg);
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   const events = new AbortController();
   const { signal } = events;
-  let visible = true,
+  let visible = mounted,
     paused = !!options.paused,
     frame = 0,
     last = 0;
@@ -223,7 +243,12 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       pose.tilt += 0.65 * Math.sin(phase * 0.52) * breath;
       pose.shift += 0.6 * Math.sin(phase * 0.47);
     }
-    if (!active && !busy() && settings.motions.includes("look-around")) {
+    if (
+      !active &&
+      !busy() &&
+      drift.x !== 0 &&
+      settings.motions.includes("look-around")
+    ) {
       Object.assign(pose, drift);
       pose.leftBrow += 0.17 * Math.abs(drift.x);
       pose.rightBrow -= 0.09 * Math.abs(drift.x);
@@ -232,12 +257,24 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     // Explicit calls overlay the sequence. Ease each affected channel back
     // into the mood that is playing underneath, including during interruption.
     function blend(action: Required<Cue>, phase: number, automatic = false) {
-      const values = sample(action.motion, phase);
+      const values = sample(
+        adaptMotion(action.motion, collection),
+        phase,
+        collection,
+      );
       if ("smile" in values) values.pucker ??= 0;
       const mix = action.intensity * Math.min(1, phase * 9, (1 - phase) * 9);
       for (const key of keys) {
         if (automatic && gaze && (key === "x" || key === "y")) continue;
         const value = values[key];
+        // An automatic blink may close a relaxed eyelid further, never reopen it.
+        if (
+          automatic &&
+          key === "close" &&
+          value !== undefined &&
+          value < pose.close
+        )
+          continue;
         if (value !== undefined) pose[key] += (value - pose[key]) * mix;
       }
     }
@@ -299,9 +336,7 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
     svg.setAttribute("role", clickable ? "button" : "img");
     svg.setAttribute(
       "aria-label",
-      clickable
-        ? "Play " + settings.click.replaceAll("-", " ")
-        : "Illustrated portrait",
+      clickable ? "Play " + settings.click.replaceAll("-", " ") : label,
     );
     if (clickable) svg.setAttribute("tabindex", "0");
     else svg.removeAttribute("tabindex");
@@ -419,7 +454,22 @@ export function createAvatar(host: Element, options: AliveOptions = {}) {
       };
     },
     svg,
+    mount(target: string | Element) {
+      const root =
+        typeof target === "string" ? document.querySelector(target) : target;
+      check(root && !signal.aborted, "mount");
+      root.replaceChildren(svg);
+      visible = true;
+      sync();
+    },
     play,
+    react(event: CompanionEvent) {
+      activity();
+      play(eventMotion(event, collection));
+    },
+    followCursor(enabled: boolean) {
+      configure({ followCursor: enabled });
+    },
     sequence,
     configure,
     setMood,

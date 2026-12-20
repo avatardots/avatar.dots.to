@@ -1,3 +1,14 @@
+import {
+  collections,
+  choices,
+  companionStyles,
+  companionPalette,
+  speciesColor,
+  type Collection,
+  type Companion,
+  type Trait,
+} from "./collections.js";
+export * from "./collections.js";
 const words = (s: string) => s.split(" ");
 export const catalog = {
   face: words(
@@ -89,6 +100,7 @@ export type Color = keyof typeof palettes;
 export const colors = Object.keys(palettes) as Color[];
 export type Features = Record<Part, string>;
 export type Config = {
+  collection?: "humans";
   version: 1 | 2 | 3;
   seed: string;
   style: (typeof styles)[number];
@@ -97,8 +109,23 @@ export type Config = {
   colors: Record<Color, string>;
   offset: number;
 };
-export type Options = Partial<Omit<Config, "features" | "colors">> & {
-  features?: Partial<Features> & { expression?: string };
+export type FeatureKey = Part | Trait;
+export type Selection = Partial<Record<FeatureKey, string>>;
+export type Character = Omit<Config, "features" | "collection"> & {
+  collection: Companion;
+  features: Selection &
+    Pick<Features, "background" | "foreground" | "pattern" | "eyes" | "mouth">;
+};
+export type Resolved = Config | Character;
+export function isCompanion(config: Resolved): config is Character {
+  return config.collection !== undefined && config.collection !== "humans";
+}
+export type Options = Partial<
+  Omit<Config, "features" | "colors" | "collection">
+> & {
+  collection?: Collection;
+  species?: string;
+  features?: Selection & { expression?: string };
   colors?: Partial<Config["colors"]>;
   background?: string;
   size?: number;
@@ -204,33 +231,70 @@ const portraitDefaults: Partial<Record<Part, string[]>> = {
   shirt: words("crew hoodie stripes polo turtleneck collar blazer sweater"),
 };
 
-export function resolve(o: Options = {}): Config {
+export const backdrop = ["background", "pattern", "foreground"] as const;
+export function resolve(o?: Options & { collection?: "humans" }): Config;
+export function resolve(o: Options & { collection: Companion }): Character;
+export function resolve(o: Options): Resolved;
+export function resolve(o: Options = {}): Resolved {
+  const { collection = "humans" } = o;
+  check(collections.includes(collection), "collection");
+  const human = collection === "humans";
+  check(o.species === undefined || collection === "critters", "species");
   const {
     seed = "dots",
     style = "pop",
     shape = "square",
     offset = 0,
-    version = classicStyle(style) ? 2 : 3,
+    version = human && classicStyle(style) ? 2 : 3,
   } = o;
   check(version === 1 || version === 2 || version === 3, "version");
   check(version === 3 || classicStyle(style), "style version");
   check(typeof seed === "string" && seed.length <= 120, "seed");
   check(styles.includes(style), "style");
+  check(
+    human || (version === 3 && companionStyles.some((x) => x === style)),
+    "collection style",
+  );
   check(shapes.includes(shape), "shape");
   check(Number.isInteger(offset) && Math.abs(offset) <= 5, "offset");
   // All drawing versions use the same category salts and component IDs.
   const pick = (k: string, a: string[]) =>
     a[numberFor("1/" + seed + "/" + k) % a.length];
-  const f = {} as Features,
+  const f: Selection = {},
     c = {} as Config["colors"];
   const exp = o.features?.expression;
   if (exp !== undefined) check(Object.hasOwn(expressions, exp), "expression");
-  const overrides = { ...(exp ? expressions[exp] : {}), ...o.features };
+  const pools: Partial<Record<FeatureKey, string[]>> = human
+    ? catalog
+    : {
+        ...choices(collection),
+        background: catalog.background,
+        pattern: catalog.pattern,
+        foreground: catalog.foreground,
+      };
+  const expression = !exp
+    ? {}
+    : human
+      ? expressions[exp]
+      : (
+          {
+            happy: { mouth: "grin" },
+            surprised: { mouth: "surprised" },
+            relaxed: { mouth: "mellow" },
+            curious: { mouth: "smirk" },
+            wink: { eyes: "wink", mouth: "smile" },
+          } as Record<string, Selection>
+        )[exp];
+  const overrides: Selection & { expression?: string } = {
+    ...expression,
+    ...o.features,
+    ...(o.species !== undefined ? { species: o.species } : {}),
+  };
   for (const k of Object.keys(overrides))
-    check(k === "expression" || Object.hasOwn(catalog, k), "part");
+    check(k === "expression" || Object.hasOwn(pools, k), "part");
   for (const k of Object.keys(o.colors ?? {}))
     check(Object.hasOwn(palettes, k), "color");
-  for (const k of parts) {
+  for (const k of human ? parts : backdrop) {
     const pool = catalog[k],
       chance = (
         {
@@ -265,9 +329,39 @@ export function resolve(o: Options = {}): Config {
     f[k] = overrides[k] ?? choice;
     check(pool.includes(f[k]), k);
   }
+
+  if (!human) {
+    const defaults: Partial<Record<Trait, string>> = {
+      ears: "natural",
+      tail: "natural",
+      snout: "natural",
+      fur: "natural",
+      whiskers: "natural",
+      panel: "dark",
+    };
+    const companion = choices(collection);
+    for (const k of Object.keys(companion) as Trait[]) {
+      const pool = companion[k]!;
+      // Start with two eyes available for tracking. A held wink is opt-in.
+      const randomPool = k === "eyes" ? pool.filter((x) => x !== "wink") : pool;
+      const chosen =
+        overrides[k] ?? defaults[k] ?? pick(collection + "/1/" + k, randomPool);
+      check(pool.includes(chosen), k);
+      f[k] = chosen;
+    }
+  }
   for (const k of colors) {
     c[k] = (
       o.colors?.[k] ??
+      (!human && k === "skin" && collection === "critters"
+        ? speciesColor(f.species!)
+        : undefined) ??
+      (!human && k in companionPalette
+        ? pick(
+            "companion/" + k,
+            companionPalette[k as keyof typeof companionPalette],
+          )
+        : undefined) ??
       (style === "ink" && k === "background"
         ? version >= 2
           ? "f4f4f2"
@@ -285,7 +379,7 @@ export function resolve(o: Options = {}): Config {
     f.background = "solid";
     f.pattern = "none";
   }
-  if (f.hat !== "none" && f.extra === "headphones") {
+  if (human && f.hat !== "none" && f.extra === "headphones") {
     if (overrides.extra && !overrides.hat) f.hat = "none";
     else f.extra = "none";
   }
@@ -299,10 +393,22 @@ export function resolve(o: Options = {}): Config {
       f.background = "solid";
     else f.pattern = "none";
   }
-  return { version, seed, style, shape, features: f, colors: c, offset };
+  const result = {
+    version,
+    seed,
+    style,
+    shape,
+    features: f,
+    colors: c,
+    offset,
+  };
+  // All required slots in the selected catalog have been validated above.
+  return human
+    ? { ...result, features: f as Features }
+    : { collection, ...result, features: f as Character["features"] };
 }
 export const serialize = (o: Options) => JSON.stringify(resolve(o));
-export function parse(s: string) {
+export function parse(s: string): Resolved {
   const o = JSON.parse(s);
   check(
     o &&
@@ -311,8 +417,19 @@ export function parse(s: string) {
       (o.version === 1 || o.version === 2 || o.version === 3),
     "configuration",
   );
-  return resolve(o);
+  return resolve(o as Options);
 }
+export function batch(
+  seed: string,
+  count: number,
+  o?: Options & { collection?: "humans" },
+): Config[];
+export function batch(
+  seed: string,
+  count: number,
+  o: Options & { collection: Companion },
+): Character[];
+export function batch(seed: string, count: number, o: Options): Resolved[];
 export function batch(seed: string, count: number, o: Options = {}) {
   check(Number.isInteger(count) && count > 0 && count <= 1000, "count");
   return Array.from({ length: count }, (_, i) =>
