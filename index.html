@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>dots.to — Avatar studio</title>
+    <title>avatar.dots.to — Avatar studio</title>
     <link rel="icon" href="/favicon.svg" />
     <meta
       name="description"
@@ -14,9 +14,10 @@
   <body>
     <header>
       <div class="bar">
-        <a class="brand" href="./"
-          ><img src="/favicon.svg" alt="" width="42" height="42" />dots.to</a
-        >
+        <a class="brand" href="./" aria-label="avatar.dots.to">
+          <img src="/favicon.svg" alt="" width="42" height="42" />
+          <span>avatar<span class="brand-dots">..</span></span>
+        </a>
         <nav>
           <button data-a="studio" aria-pressed="true">Studio</button
           ><button data-a="gallery">Gallery</button
@@ -63,7 +64,8 @@
       </section>
     </main>
     <footer>
-      <span>Made with dots.to</span><button data-a="reset">Reset avatar</button>
+      <span>Made with avatar.dots.to</span
+      ><button data-a="reset">Reset avatar</button>
     </footer>
     <dialog aria-labelledby="heading"></dialog>
     <div role="status" id="status"></div>
