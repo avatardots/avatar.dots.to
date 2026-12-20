@@ -2,6 +2,8 @@
 
 Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
 
+[Open the studio](https://avatar.dots.to/) · [Try four live examples](https://github.com/avatardots) · [Read the Alive guide](docs/alive.md)
+
 ## Collections 1.0
 
 ![Blue, Plum, Coco and Nova as humans, critters, bots and blobs](docs/collections.png)
@@ -77,8 +79,10 @@ Open **Alive** in the studio to preview 20 motions on your portrait, choose mood
 
 ## Run locally
 
-Use Node.js 24 and npm. From the repository root, run the following.
+Use Node.js 24 and npm.
 
+    git clone https://github.com/avatardots/avatar.dots.to.git
+    cd avatar.dots.to
     npm ci
     npm run dev
 
