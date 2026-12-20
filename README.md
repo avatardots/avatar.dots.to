@@ -1,4 +1,4 @@
-# dots.to • Avatar studio
+# avatar.dots.to • Avatar studio
 
 Draw a portrait from a seed, change just the eyebrows, or lock your favorite haircut and shuffle everything else. The editor, TypeScript library and HTTP handler share the same SVG renderer. No account or image service is needed.
 

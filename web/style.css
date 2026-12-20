@@ -96,6 +96,11 @@ header {
   letter-spacing: -2px;
   gap: 8px;
 }
+.brand-dots {
+  color: #7148ed;
+  letter-spacing: 0;
+  margin-left: 0.06em;
+}
 nav {
   gap: 30px;
 }

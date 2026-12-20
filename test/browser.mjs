@@ -31,8 +31,24 @@ try {
   await page.goto(origin);
   await page.waitForSelector("#preview svg");
   await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.title(), "avatar.dots.to — Avatar studio");
+  assert.equal((await page.locator(".brand").textContent()).trim(), "avatar..");
+  assert.equal(
+    await page.locator("footer span").textContent(),
+    "Made with avatar.dots.to",
+  );
   for (const width of [1440, 320, 390, 768, 1024, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    const brand = await page.locator(".brand").boundingBox();
+    const download = await page
+      .locator('header [data-a="export"]')
+      .boundingBox();
+    assert(
+      Math.abs(
+        brand.y + brand.height / 2 - (download.y + download.height / 2),
+      ) < 2,
+      "Header wraps at " + width,
+    );
     await page.screenshot({
       path: "evidence/web" + width + ".png",
       fullPage: true,
