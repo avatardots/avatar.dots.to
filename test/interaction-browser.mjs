@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "vite";
+import { serialize } from "../dist/index.js";
 
 export const interactions = {
   async "dialog focus survives a content change"(page, origin) {
@@ -51,6 +52,19 @@ export const interactions = {
     );
   },
 
+  async "applying a face position returns focus to its button"(page, origin) {
+    await page.goto(origin);
+    await page.locator('[data-a="position"]').press("Enter");
+    await page.locator("dialog [type=range]").fill("3");
+    await page.locator('[data-a="adjust"]').press("Enter");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.dataset.a),
+      "position",
+    );
+    await page.locator('[data-a="position"]').press("Enter");
+    assert.equal(await page.locator("dialog [type=range]").inputValue(), "3");
+  },
+
   async "undo and redo keep keyboard focus at the end of history"(
     page,
     origin,
@@ -81,6 +95,30 @@ export const interactions = {
     await seed.fill("discarded");
     await page.locator('[data-a="shuffle"]').click();
     assert.notEqual(await seed.inputValue(), "discarded");
+    // Choosing the same seed again replaces the portrait, so drop the draft.
+    const look = page.locator('[data-a="demo:gallery10"]');
+    await look.click();
+    await seed.fill("discarded");
+    await look.click();
+    assert.equal(await seed.inputValue(), "gallery10");
+    const pick = async () => {
+      await page.locator('nav [data-a="gallery"]').click();
+      await page.locator('[data-a="pick:gallery2"]').click();
+    };
+    await pick();
+    await seed.fill("discarded");
+    await pick();
+    assert.equal(await seed.inputValue(), "gallery2");
+    await seed.fill("discarded");
+    await page.evaluate(
+      (config) => {
+        location.hash = encodeURIComponent(config);
+      },
+      serialize({ seed: "gallery2", version: 3 }),
+    );
+    await page.waitForFunction(
+      () => document.querySelector("#seedbar input").value === "gallery2",
+    );
   },
 
   async "headings, landmarks and code samples are reachable"(page, origin) {
@@ -150,19 +188,22 @@ export const interactions = {
     assert((await updates()) > 0);
   },
 
-  async "React callback refs do not rebuild the character"(page) {
+  async "React refs follow the character without rebuilding it"(page) {
     const dir = await mkdtemp(join(process.cwd(), "evidence/react-"));
     try {
       await writeFile(
         join(dir, "entry.js"),
-        `import { createElement as h, useState } from "react";
+        `import { createElement as h, createRef, StrictMode, useState } from "react";
         import { createRoot } from "react-dom/client";
         import { flushSync } from "react-dom";
         import { AliveAvatar } from "../../dist/alive-react.js";
         window.log = [];
+        window.refs = [createRef(), createRef()];
         function App() {
           const [state, set] = useState({ n: 0, seed: "fox" });
           window.update = (next) => flushSync(() => set({ ...state, ...next }));
+          if (state.object !== undefined)
+            return h(AliveAvatar, { seed: state.seed, ref: window.refs[state.object] });
           return h(AliveAvatar, { seed: state.seed, ref: (player) => {
             window.log.push(player ? "attach" : "null");
             window.player = player;
@@ -171,12 +212,13 @@ export const interactions = {
         }
         const root = createRoot(document.querySelector("main"));
         window.unmount = () => root.unmount();
-        root.render(h(App));`,
+        root.render(h(StrictMode, null, h(App)));`,
       );
       await build({
         configFile: false,
         logLevel: "error",
-        define: { "process.env.NODE_ENV": '"production"' },
+        // Development mode makes StrictMode run each effect twice.
+        define: { "process.env.NODE_ENV": '"development"' },
         build: {
           outDir: dir,
           emptyOutDir: false,
@@ -194,6 +236,7 @@ export const interactions = {
       await page.waitForFunction(() => window.player);
       const result = await page.evaluate(async () => {
         const settle = () => new Promise((done) => setTimeout(done, 50));
+        window.log.length = 0;
         const first = document.querySelector("svg");
         window.update({ n: 1 });
         await settle();
@@ -204,9 +247,21 @@ export const interactions = {
         await settle();
         const second = document.querySelector("svg");
         const current = window.player.svg === second && second !== first;
+        window.update({ object: 0 });
+        await settle();
+        const [one, two] = window.refs;
+        const object =
+          one.current.svg === second &&
+          second === document.querySelector("svg");
+        window.update({ object: 1 });
+        await settle();
+        const swapped = one.current === null && two.current.svg === second;
         window.unmount();
         await settle();
         return {
+          object,
+          swapped,
+          released: two.current === null,
           kept,
           current,
           count: document.querySelectorAll("svg").length,
@@ -214,11 +269,13 @@ export const interactions = {
         };
       });
       assert.deepEqual(result, {
+        object: true,
+        swapped: true,
+        released: true,
         kept: true,
         current: true,
         count: 0,
         log: [
-          "attach",
           "null",
           "attach",
           "null",

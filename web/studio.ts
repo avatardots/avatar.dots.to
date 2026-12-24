@@ -1019,13 +1019,13 @@ document.addEventListener("click", async (event) => {
       );
       adjust();
       break;
-    case "adjust":
-      commit({
-        ...state,
-        offset: Number($<HTMLInputElement>("[type=range]").value),
-      });
+    case "adjust": {
+      const offset = Number($<HTMLInputElement>("[type=range]").value);
+      // Return focus to the button that opened the dialog before redrawing it.
       dialog.close();
+      commit({ ...state, offset });
       break;
+    }
     case "shape":
       commit({ ...state, shape: v as Config["shape"] });
       break;
