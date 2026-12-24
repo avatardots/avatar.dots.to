@@ -965,6 +965,7 @@ document.addEventListener("click", async (event) => {
           collection: current(),
           version: 3,
           seed: v,
+          shape: state.shape,
           style: state.collection ? "pop" : demo[v],
         }),
       );
@@ -982,11 +983,13 @@ document.addEventListener("click", async (event) => {
             motions: undefined,
           },
         });
-      commit(galleryConfig(v), previous);
+      commit({ ...galleryConfig(v), shape: state.shape }, previous);
       break;
     }
     case "reset":
       discardDraft();
+      // A shared link would otherwise bring its portrait back on reload.
+      history.replaceState(null, "", location.pathname + location.search);
       remember(snapshot(true));
       looks.clear();
       for (const lock of lockSets.values()) {

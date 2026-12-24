@@ -121,6 +121,35 @@ export const interactions = {
     );
   },
 
+  async "examples and gallery portraits keep the chosen crop"(page, origin) {
+    await page.goto(origin);
+    const shape = () => page.locator("#preview").getAttribute("data-shape");
+    await page.locator('[data-a="demo:gallery10"]').click();
+    assert.equal(await shape(), "rounded");
+    await page.locator('[data-a="shape:circle"]').click();
+    await page.locator('nav [data-a="gallery"]').click();
+    await page.locator('[data-a="pick:gallery2"]').click();
+    assert.equal(await page.locator("#seedbar input").inputValue(), "gallery2");
+    assert.equal(await shape(), "circle");
+  },
+
+  async "reset clears a shared link and stays reset after reloading"(
+    page,
+    origin,
+  ) {
+    const seed = page.locator("#seedbar input");
+    const config = serialize({ seed: "shared", version: 3 });
+    await page.goto(origin + "/?from=test#" + encodeURIComponent(config));
+    assert.equal(await seed.inputValue(), "shared");
+    await page.locator('[data-a="reset"]').click();
+    assert.equal(page.url(), origin + "/?from=test");
+    await page.locator('[data-a="undo"]').click();
+    assert.equal(await seed.inputValue(), "shared");
+    await page.locator('[data-a="redo"]').click();
+    await page.reload();
+    assert.equal(await seed.inputValue(), "Pepper");
+  },
+
   async "headings, landmarks and code samples are reachable"(page, origin) {
     await page.goto(origin);
     assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
