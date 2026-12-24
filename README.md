@@ -79,7 +79,7 @@ Open **Alive** in the studio to preview 20 motions on your portrait, choose mood
 
 ## Run locally
 
-Use Node.js 24 and npm.
+Use Node.js 24.2 or newer and npm.
 
     git clone https://github.com/avatardots/avatar.dots.to.git
     cd avatar.dots.to

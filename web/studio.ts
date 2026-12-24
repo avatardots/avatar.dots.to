@@ -277,7 +277,7 @@ function toggleMotion() {
 function showEmbed(portrait = state, size = 160) {
   modal(
     "Embed avatar",
-    '<p>Paste this HTML into your site. Include the script once per page.</p><pre></pre><button data-a="copycode">' +
+    '<p>Paste this HTML into your site. Include the script once per page.</p><pre tabindex="0"></pre><button data-a="copycode">' +
       icon(Copy) +
       'Copy embed</button><small>Use the element’s controller to trigger motions from JavaScript. <a href="https://github.com/avatardots/avatar.dots.to/blob/main/docs/alive.md" target="_blank">SDK guide ↗</a></small>',
   );
@@ -309,6 +309,7 @@ window.addEventListener("hashchange", () => {
     const next = location.hash ? fromHash() : initial;
     if (!location.hash) alive.restore({});
     dialog.close();
+    discardDraft();
     commit(next, previous);
   } catch {
     notify("Could not open this avatar. Check the link.");
@@ -457,12 +458,21 @@ function preview() {
     `<div>${btn("undo", "Undo", Undo2)}${btn("redo", "Redo", Redo2)}</div><div>${btn("motion", animated ? "Pause animation" : "Play animation", animated ? Pause : Play)}${btn("share", "Copy share link", Link2)}</div>`;
   $<HTMLButtonElement>("[data-a=undo]").disabled = !past.length;
   $<HTMLButtonElement>("[data-a=redo]").disabled = !future.length;
+  // Keep a seed that is still being typed while other controls redraw the page.
+  const field = document.querySelector<HTMLInputElement>("#seedbar input");
+  const draft = field?.defaultValue === state.seed ? field.value : state.seed;
   $("#seedbar label").innerHTML =
     icon(Hash) +
     '<input data-a="seed" aria-label="Seed" maxlength="120"><button data-a="apply" aria-label="Apply seed">' +
     icon(ArrowRight) +
     "</button>";
-  $<HTMLInputElement>("#seedbar input").value = state.seed;
+  const input = $<HTMLInputElement>("#seedbar input");
+  input.defaultValue = state.seed;
+  input.value = draft;
+}
+function discardDraft() {
+  const input = $<HTMLInputElement>("#seedbar input");
+  input.value = input.defaultValue;
 }
 function thumbnail(v: string, n: number) {
   const config = resolve({
@@ -537,6 +547,17 @@ function thumbnail(v: string, n: number) {
     ? art.replace("0 0 240 240", crop).replace('height="96"', 'height="72"')
     : art;
 }
+function refocus(key?: string) {
+  if (!key) return;
+  const find = (name: string) =>
+    document.querySelector<HTMLElement>('[data-a="' + name + '"]');
+  // The last step disables its button. Continue from the opposite direction.
+  const target =
+    find(key)?.matches(":disabled") && (key === "undo" || key === "redo")
+      ? find(key === "undo" ? "redo" : "undo")
+      : find(key);
+  target?.focus({ preventScroll: true });
+}
 function render() {
   const focused =
     document.activeElement instanceof HTMLElement
@@ -575,10 +596,7 @@ function render() {
     .classList.toggle("editing-alive", cat === "Alive");
   if (cat === "Alive") {
     alive.draw();
-    if (focused)
-      document
-        .querySelector<HTMLElement>('[data-a="' + focused + '"]')
-        ?.focus({ preventScroll: true });
+    refocus(focused);
     return;
   }
   $("#sub").innerHTML = categories[cat][1]
@@ -636,15 +654,19 @@ ${note ? `<small class="style-note">${note}</small>` : ""}
 <div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${family.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${!companion && classicStyle(state.style) ? `<button data-a="edition" title="Switch drawing version" aria-label="Switch from Art ${state.version} to Art ${state.version === 3 ? 2 : 3}">Art ${state.version}</button>` : ""}</div>
 <div class="row">${btn("position", "Adjust face position", SlidersHorizontal)}${shapes.map((k, n) => btn("shape:" + k, title(k) + " crop", [Square, Circle, SquareRoundCorner][n], state.shape === k)).join("")}</div></div>`;
   $(".grid").scrollTop = y;
-  if (focused)
-    document
-      .querySelector<HTMLElement>('[data-a="' + focused + '"]')
-      ?.focus({ preventScroll: true });
+  refocus(focused);
 }
 
 function modal(heading: string, body: string) {
   dialog.innerHTML = `<div class="between"><h2 id="heading">${heading}</h2>${btn("close", "Close", X)}</div>${body}`;
-  dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    return;
+  }
+  // Replacing the content removes the control that was focused.
+  dialog
+    .querySelector<HTMLElement>('[data-a="close"]')
+    ?.focus({ preventScroll: true });
 }
 let filter: {
   collection: Collection;
@@ -811,6 +833,7 @@ async function copy(s: string) {
     modal("Copy manually", "<textarea readonly></textarea>");
     const field = $<HTMLTextAreaElement>("textarea");
     field.value = s;
+    field.focus();
     field.select();
   }
 }
@@ -859,6 +882,9 @@ document.addEventListener("click", async (event) => {
     case "next":
       page++;
       gallery();
+      dialog
+        .querySelector<HTMLElement>('[data-a="next"]')
+        ?.focus({ preventScroll: true });
       break;
     case "exportEmbed": {
       const options = settings();
@@ -871,7 +897,7 @@ document.addEventListener("click", async (event) => {
     case "developers":
       modal(
         "Developers",
-        '<button data-a="embed">Copy interactive HTML embed ↗</button><p>Recreate this portrait with the TypeScript library.</p><pre></pre><button data-a="copycode">' +
+        '<button data-a="embed">Copy interactive HTML embed ↗</button><p>Recreate this portrait with the TypeScript library.</p><pre tabindex="0"></pre><button data-a="copycode">' +
           icon(Copy) +
           'Copy example</button><p><a href="/api/avatar.svg?config=' +
           encodeURIComponent(serialize(state)) +
@@ -933,6 +959,7 @@ document.addEventListener("click", async (event) => {
       randomize($<HTMLInputElement>("#seedbar input").value);
       break;
     case "demo":
+      discardDraft();
       commit(
         resolve({
           collection: current(),
@@ -943,6 +970,7 @@ document.addEventListener("click", async (event) => {
       );
       break;
     case "pick": {
+      discardDraft();
       dialog.close();
       const previous = snapshot();
       if (filter.personality !== alive.settings.personality)
@@ -958,6 +986,7 @@ document.addEventListener("click", async (event) => {
       break;
     }
     case "reset":
+      discardDraft();
       remember(snapshot(true));
       looks.clear();
       for (const lock of lockSets.values()) {
@@ -1057,7 +1086,7 @@ $('[data-a="shuffle"]').insertAdjacentHTML("afterbegin", icon(Shuffle));
 $("[data-a=reset]").insertAdjacentHTML("afterbegin", icon(RotateCcw));
 function inspiration() {
   $("#inspire").innerHTML =
-    `<div class="between"><h3>Try a look</h3><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${Object.keys(
+    `<div class="between"><h2>Try a look</h2><button data-a="gallery">View gallery ${icon(ArrowRight)}</button></div><div class="looks">${Object.keys(
       demo,
     )
       .map(

@@ -42,8 +42,11 @@ export async function render(req, res) {
       }
       if (["seed", "collection", "style", "shape", "background"].includes(k))
         o[k] = v;
-      else if (["version", "offset", "size"].includes(k)) o[k] = Number(v);
-      else if (k === "animated" && ["true", "false"].includes(v))
+      else if (["version", "offset", "size"].includes(k)) {
+        // Number() would accept a blank value as zero, and hex or exponents.
+        if (!/^-?\d+$/.test(v)) throw Error();
+        o[k] = Number(v);
+      } else if (k === "animated" && ["true", "false"].includes(v))
         o.animated = v === "true";
       else if (
         parts.includes(k) ||

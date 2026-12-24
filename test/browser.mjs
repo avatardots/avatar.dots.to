@@ -1,3 +1,4 @@
+import { testInteractions } from "./interaction-browser.mjs";
 import { testCollections } from "./collections-browser.mjs";
 import { testAlive } from "./alive-browser.mjs";
 import { unzipSync } from "fflate";
@@ -293,6 +294,7 @@ try {
   assert.deepEqual(errors, []);
   await testAlive(browser, origin);
   await testCollections(browser, origin);
+  await testInteractions(browser, origin);
 } finally {
   server.close();
   await browser.close();

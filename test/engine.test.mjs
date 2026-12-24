@@ -25,6 +25,7 @@ import { DOMParser } from "@xmldom/xmldom";
 import sharp from "sharp";
 import { server } from "../server.mjs";
 import { once } from "node:events";
+import { access, readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { Avatar } from "../dist/react.js";
@@ -451,4 +452,37 @@ test("700 Art 3 still and animated human SVGs retain production bytes", () => {
     hash.digest("hex"),
     "6031f987eed6496783488cbf2b484ce1d354404fa8a6e63ab046525102fddae2",
   );
+});
+
+test("HTTP numbers must be decimal integers", async () => {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const status = async (query) => {
+      const { port } = server.address();
+      const url = `http://127.0.0.1:${port}/api/avatar.svg?${query}`;
+      return (await fetch(url)).status;
+    };
+    for (const query of ["offset=", "offset=%20", "size=0x40", "size=1e2"])
+      assert.equal(await status(query), 400, query);
+    for (const query of ["offset=-5", "offset=0", "size=64", "version=3"])
+      assert.equal(await status(query), 200, query);
+  } finally {
+    server.close();
+  }
+});
+
+test("the social image uses an absolute URL and an existing asset", async () => {
+  const html = await readFile(
+    new URL("../site/index.html", import.meta.url),
+    "utf8",
+  );
+  const content = (name) =>
+    html.match(new RegExp(`property="og:${name}"\\s+content="([^"]+)"`))?.[1];
+  const image = new URL(content("image"));
+  assert.equal(image.origin, "https://avatar.dots.to");
+  await access(new URL("../site" + image.pathname, import.meta.url));
+  assert.equal(content("url"), "https://avatar.dots.to/");
+  assert.equal(content("type"), "website");
+  assert(content("title"));
 });
