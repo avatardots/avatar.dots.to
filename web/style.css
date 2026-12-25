@@ -62,7 +62,8 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+pre:focus-visible {
   outline: 3px solid #7952ed;
   outline-offset: 3px;
 }
@@ -222,6 +223,16 @@ main {
   width: 42%;
   font-size: 17px;
 }
+/* Keep the page title for assistive technology. The brand is its visual form. */
+h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 h2,
 h3 {
   font:
@@ -230,7 +241,8 @@ h3 {
   letter-spacing: -0.9px;
   margin: 0;
 }
-h3 {
+h3,
+#inspire h2 {
   font-size: 19px;
 }
 .looks {
@@ -923,6 +935,9 @@ dialog pre {
   }
 }
 @media (max-width: 400px) {
+  .auto-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   #tabs button {
     font-size: 10px;
     min-width: 0;

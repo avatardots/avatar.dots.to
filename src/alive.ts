@@ -461,6 +461,10 @@ export function createAvatar(
       root.replaceChildren(svg);
       visible = true;
       sync();
+      // Moving a drawing between two offscreen places reports no change.
+      // Observe it again to learn whether the new container is on screen.
+      observer?.unobserve(svg);
+      observer?.observe(svg);
     },
     play,
     react(event: CompanionEvent) {

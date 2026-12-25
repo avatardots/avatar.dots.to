@@ -8,7 +8,7 @@ Draw a portrait from a seed, change just the eyebrows, or lock your favorite hai
 
 ![Blue, Plum, Coco and Nova as humans, critters, bots and blobs](docs/collections.png)
 
-Each row uses the same seed and backdrop across **Humans**, **Critters**, **Bots** and **Blobs**. Switch collections above the editor to keep the current seed, personality and coordinated colors. From the untouched Pepper example, new collections open in Pop. Edited portraits carry compatible styles forward. The studio remembers your edits when you switch back to a collection with the same seed and preserves locked choices across shuffles. The gallery lets you choose a collection, style, animal species and personality. Hover or focus a portrait to preview its behavior. Selecting it opens it in the studio.
+Each row uses the same seed and backdrop across **Humans**, **Critters**, **Bots** and **Blobs**. Switch collections above the editor to keep the current seed, personality and coordinated colors. From the untouched Pepper example, new collections open in Pop. Edited portraits carry compatible styles forward. The studio remembers your edits when you switch back to a collection with the same seed and preserves locked choices across shuffles. The gallery lets you choose a collection, style, animal species and personality. Hover or focus a portrait to preview its behavior. Selecting it opens it in the studio with your current crop.
 
 | Collection | Starting designs | Editable examples |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Open **Alive** in the studio to preview 20 motions on your portrait, choose mood
 
 ## Run locally
 
-Use Node.js 24 and npm.
+Use Node.js 24.2 or newer and npm.
 
     git clone https://github.com/avatardots/avatar.dots.to.git
     cd avatar.dots.to
