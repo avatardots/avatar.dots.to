@@ -935,6 +935,9 @@ dialog pre {
   }
 }
 @media (max-width: 400px) {
+  .auto-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   #tabs button {
     font-size: 10px;
     min-width: 0;
@@ -956,9 +959,6 @@ dialog pre {
 }
 
 @media (max-width: 355px) {
-  .auto-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .editing-alive #sub {
     gap: 3px;
     justify-content: space-between;

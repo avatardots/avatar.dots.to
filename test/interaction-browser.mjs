@@ -167,9 +167,10 @@ export const interactions = {
   async "motion and event labels fit narrow phones"(page, origin) {
     await page.goto(origin);
     await page.locator('[data-a="cat:Alive"]').click();
+    await page.evaluate(() => document.fonts.ready);
     for (const tab of ["Playground", "Autopilot", "Reactions"]) {
       await page.locator(`[data-alive="tab:${tab}"]`).click();
-      for (const width of [320, 355, 360]) {
+      for (const width of [320, 360, 400, 401]) {
         await page.setViewportSize({ width, height: 780 });
         assert.deepEqual(
           await page
