@@ -5,3 +5,5 @@ evidence/
 *.tgz
 .DS_Store
 .env*
+
+packages-out/

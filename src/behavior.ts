@@ -101,6 +101,7 @@ export const moods = [
   "happy",
   "curious",
   "thinking",
+  "listening",
   "sleeping",
   "sleepy",
   "excited",
@@ -242,6 +243,13 @@ export type Pose = Omit<typeof rest, SecondaryChannels> &
   Partial<Pick<typeof rest, SecondaryChannels>>;
 export const moodPoses: Record<Mood, Partial<Pose>> = {
   neutral: {},
+  listening: {
+    tilt: -3.2,
+    brows: 0.45,
+    asymmetry: 0.32,
+    smile: 0.18,
+    lift: -1,
+  },
   thinking: { x: 0.8, y: -0.88, brows: 0.25, asymmetry: 0.7, tilt: -3 },
   sleeping: { close: 1, lift: 2, tilt: 3 },
   happy: { smile: 0.86, brows: 0.25, blush: 0.36 },

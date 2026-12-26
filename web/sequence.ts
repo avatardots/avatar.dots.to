@@ -53,6 +53,7 @@ export function sequenceEditor(
       ${
         step
           ? `<div class="steps">${queue.map(({ motion }, i) => `<button data-alive="step:${i}" aria-pressed="${i === index}">${i + 1}. ${title(motion)}</button>`).join("")}</div>
+        <div class="time-strip" aria-label="Sequence timing">${queue.map((item, i) => `<button data-alive="segment:${i}" title="${title(item.motion)} · ${seconds((item.duration + item.delay) / speed())}" aria-label="Edit ${title(item.motion)} at step ${i + 1}" aria-pressed="${index === i}" style="flex:${item.duration + item.delay};--delay:${(100 * item.delay) / (item.duration + item.delay)}%">${i + 1}</button>`).join("")}</div>
         <div class="timing">
           <div class="between"><strong>${index + 1}. ${title(step.motion)}</strong><div class="step-actions">
             <button data-alive="earlier" aria-label="Move earlier" ${index === 0 ? "disabled" : ""}>${icon(ArrowLeft)}</button>
@@ -107,7 +108,7 @@ export function sequenceEditor(
     monitor();
   }
   function action(key: string, value: string) {
-    if (key === "step") {
+    if (key === "step" || key === "segment") {
       index = Number(value);
       return;
     }
@@ -146,6 +147,19 @@ export function sequenceEditor(
     }
     const field = key as Timing;
     queue[index] = cue({ ...queue[index], [field]: Number(el.value) });
+    const item = queue[index];
+    const segment = editor.querySelector<HTMLElement>(
+      '[data-alive="segment:' + index + '"]',
+    )!;
+    segment.style.flex = String(item.duration + item.delay);
+    segment.style.setProperty(
+      "--delay",
+      (100 * item.delay) / (item.duration + item.delay) + "%",
+    );
+    segment.title =
+      title(item.motion) +
+      " · " +
+      seconds((item.duration + item.delay) / speed());
     el.nextElementSibling!.textContent = display(field, Number(el.value));
     editor.querySelector("[data-total]")!.textContent = length();
   }

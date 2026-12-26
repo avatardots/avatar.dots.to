@@ -124,7 +124,7 @@ export async function testCollections(browser, origin) {
   await click("collection:blobs");
   assert.equal(await page.locator("#family").inputValue(), "ink");
   await click("reset");
-  await click("edition");
+  await page.locator("[data-a=artVersion]").selectOption("2");
   await click("gallery");
   const filter = (key, v) =>
     page.locator('[data-filter="' + key + '"]').selectOption(v);
@@ -132,7 +132,7 @@ export async function testCollections(browser, origin) {
   await filter("personality", "sleepy");
   await filter("style", "pop");
   await click("pick:gallery16");
-  assert.equal(await page.locator("[data-a=edition]").textContent(), "Art 2");
+  assert.equal(await page.locator("[data-a=artVersion]").inputValue(), "2");
   await click("gallery");
   await filter("collection", "critters");
   await filter("species", "rabbit");
@@ -187,6 +187,11 @@ export async function testCollections(browser, origin) {
         species: "fox",
         paused: true,
       });
+      const target = frame.contentDocument.createElement("button");
+      target.id = "frame-target";
+      host.append(target);
+      player.lookAt("#frame-target");
+      player.lookAt(target);
       const result = host.querySelector("svg")?.getAttribute("aria-label");
       player.destroy();
       frame.remove();

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Developer playground · avatar.dots.to</title>
+    <link rel="icon" href="/favicon.svg" />
+    <script type="module" src="/web/developers.ts"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/"
+        ><img src="/favicon.svg" width="36" height="36" alt="" />avatar<span
+          >..</span
+        ></a
+      >
+      <nav>
+        <a href="/">Studio</a
+        ><a
+          href="https://github.com/avatardots/avatar.dots.to/blob/main/docs/developers.md"
+          >Install packages ↗</a
+        >
+      </nav>
+    </header>
+    <main>
+      <p class="label">Developer playground</p>
+      <h1>Give your interface a face<span>.</span></h1>
+      <p>Choose a character, try a reaction and copy the code for your site.</p>
+      <div class="work">
+        <section aria-label="Live character">
+          <div id="portrait"></div>
+          <div class="controls">
+            <button id="watch">Look here</button
+            ><button id="listen">Listen</button
+            ><button id="celebrate">Celebrate</button
+            ><button id="reset">Reset</button>
+          </div>
+          <small role="status" id="feedback"></small>
+        </section>
+        <section aria-label="Code example">
+          <div class="fields">
+            <label>Seed<input value="Blue" maxlength="64" id="seed" /></label
+            ><label
+              >Collection<select id="collection">
+                <option value="humans">Humans</option>
+                <option value="critters">Critters</option>
+                <option value="bots">Bots</option>
+                <option value="blobs">Blobs</option>
+              </select></label
+            >
+          </div>
+          <div id="formats" class="controls"></div>
+          <pre tabindex="0"><code></code></pre>
+          <button id="copy">Copy code</button>
+          <a id="raw" target="_blank">Open SVG ↗</a>
+          <p role="status" id="result"></p>
+        </section>
+      </div>
+      <article id="voice">
+        <h2>Make a portrait speak</h2>
+        <p>
+          Choose an audio clip in Studio → Alive → Voice. For your own site, use
+          the browser SDK with a play button and an audio element. The play
+          button becomes available when the mouth track is ready.
+        </p>
+        <pre tabindex="0"><code id="speech"></code></pre>
+        <p>
+          For precise timing, pass mouth shapes from a speech engine.
+          <a
+            href="https://github.com/avatardots/avatar.dots.to/blob/main/docs/developers.md#speech"
+            >Read the speech guide ↗</a
+          >
+        </p>
+        <h2>Serve a still image</h2>
+        <p>
+          Use a public seed in an image URL. Choose SVG for scalable portraits
+          or PNG and JPG for raster images. Change the size from 16 to 2048
+          pixels.
+        </p>
+        <div class="controls" id="images"></div>
+        <p>
+          <a
+            href="https://github.com/avatardots/avatar.dots.to/blob/main/docs/alive.md"
+            >Motion reference ↗</a
+          >
+          ·
+          <a href="https://github.com/avatardots/avatar.dots.to#http-images"
+            >Image API ↗</a
+          >
+        </p>
+      </article>
+    </main>
+  </body>
+</html>

@@ -1068,3 +1068,41 @@ main {
 #collections.paused svg * {
   animation: none !important;
 }
+
+.alive-body audio,
+#voice-file {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.alive-body a {
+  color: #6241cb;
+}
+#sub:has([data-alive]) {
+  flex-wrap: wrap;
+}
+.editions [data-a="artVersion"] {
+  background: #f0ecff;
+  color: #6040bd;
+}
+
+.time-strip {
+  display: flex;
+  gap: 3px;
+  margin: 12px 0;
+}
+.time-strip button {
+  min-width: 24px;
+  padding: 4px 0;
+  border-radius: 6px;
+  color: #382073;
+  background: linear-gradient(
+    to right,
+    #ecebe9 var(--delay),
+    #e2dbfe var(--delay)
+  );
+  font-size: 12px;
+}
+.time-strip button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #6c49d9;
+}

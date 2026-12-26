@@ -33,7 +33,7 @@ const title = (s: string) =>
   s[0].toUpperCase() + s.slice(1).replaceAll("-", " ");
 const select = (key: string, name: string, items: string[], value: string) =>
   `<label>${name}<select data-setting="${key}">${items.map((item) => `<option value="${item}" ${value === item ? "selected" : ""}>${title(item)}</option>`).join("")}</select></label>`;
-const tabs = ["Playground", "Autopilot", "Reactions", "Sequence"];
+const tabs = ["Playground", "Autopilot", "Reactions", "Sequence", "Voice"];
 const media = matchMedia("(prefers-reduced-motion: reduce)");
 export function alivePanel(
   icon: (i: Icon) => string,
@@ -133,12 +133,59 @@ export function alivePanel(
        <label class="track"><input type="checkbox" data-setting="followCursor" ${prefs.followCursor ? "checked" : ""}>Follow the pointer</label>
        <p>The eyes follow the pointer, then return to the viewer when it stops.</p><h3>Try an app event</h3><div class="auto-list">${events.map((e) => `<button data-alive="event:${e}" ${disabled ? "disabled" : ""}>${title(e)}</button>`).join("")}</div>`,
       tab === "Sequence" ? sequence.markup(disabled) : "",
+      `<h2>Voice preview</h2><p>Choose a short spoken clip. The mouth follows the sound as you play or seek. Your file stays on this device and is excluded from shares.</p><label>Audio file<input id="voice-file" type="file" accept="audio/*" ${disabled ? "disabled" : ""}></label><p role="status" id="voice-status">Up to 5 minutes and 16 MB.</p><audio controls hidden></audio><p><a href="/developers.html#voice" target="_blank">Sync speech on your site ↗</a></p>`,
     ];
     editor.innerHTML = `<div class="alive-panel">
       ${disabled ? `<div class="motion-note">${media.matches ? "Reduced motion is on. The preview stays still." : "Motion paused. Press Play to preview."}</div>` : ""}
       <div class="alive-body">${pages[tabs.indexOf(tab)]}</div>
       <div class="between settings"><button data-alive="toggle">${icon(enabled() ? CirclePause : Play)}${enabled() ? "Pause" : "Play"}</button>
       <button class="purple" data-alive="embed">${icon(Code)}Embed avatar</button></div></div>`;
+    if (tab === "Voice") {
+      const input = editor.querySelector<HTMLInputElement>("#voice-file")!;
+      const status = editor.querySelector<HTMLElement>("#voice-status")!;
+      const audio = editor.querySelector("audio")!;
+      const controller = player();
+      let url = "";
+      function release() {
+        audio.pause();
+        audio.hidden = true;
+        if (url) {
+          controller?.stopSpeaking();
+          URL.revokeObjectURL(url);
+          url = "";
+        }
+      }
+      const observer = new MutationObserver(() => {
+        if (!editor.contains(input)) {
+          observer.disconnect();
+          release();
+        }
+      });
+      observer.observe(editor, { childList: true });
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file || !controller) return;
+        release();
+        if (file.size > 16777216) {
+          status.textContent = "Choose a file under 16 MB.";
+          return;
+        }
+        const src = (url = URL.createObjectURL(file));
+        audio.src = src;
+        status.textContent = "Reading audio…";
+        try {
+          await controller.speak(audio);
+          if (src !== url) return;
+          status.textContent = "Ready. Press play to preview.";
+          audio.hidden = false;
+        } catch {
+          if (src === url) {
+            release();
+            status.textContent = "Try a shorter MP3 or WAV file.";
+          }
+        }
+      };
+    }
     if (tab === "Playground") paintSamples();
     sequence.monitor();
     if (setting || action) {

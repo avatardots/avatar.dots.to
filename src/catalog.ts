@@ -101,7 +101,7 @@ export const colors = Object.keys(palettes) as Color[];
 export type Features = Record<Part, string>;
 export type Config = {
   collection?: "humans";
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   seed: string;
   style: (typeof styles)[number];
   shape: (typeof shapes)[number];
@@ -247,8 +247,11 @@ export function resolve(o: Options = {}): Resolved {
     offset = 0,
     version = human && classicStyle(style) ? 2 : 3,
   } = o;
-  check(version === 1 || version === 2 || version === 3, "version");
-  check(version === 3 || classicStyle(style), "style version");
+  check(
+    version === 1 || version === 2 || version === 3 || version === 4,
+    "version",
+  );
+  check(version >= 3 || classicStyle(style), "style version");
   check(typeof seed === "string" && seed.length <= 120, "seed");
   check(styles.includes(style), "style");
   check(
@@ -372,6 +375,27 @@ export function resolve(o: Options = {}): Resolved {
     ).replace(/^#/, "");
     check(/^[a-f0-9]{6}$/i.test(c[k]), k);
   }
+  if (version === 4 && style !== "ink") {
+    // Each shirt has a light complementary paper and a contrasting trim.
+    const swatches = [
+      "e4d9fc ff693f",
+      "ffdfb6 ef525f",
+      "b9e8ef 234e73",
+      "ded4fa 734fc4",
+      "ffd4be ff9933",
+      "c3eee4 5c43bb",
+      "ffe0a8 e85840",
+      "f3cdca 278976",
+      "c6daf9 be4433",
+      "f9c9ae f4a637",
+    ];
+    const pair = swatches[palettes.shirt.indexOf(c.shirt)];
+    if (pair) {
+      const [paper, trim] = pair.split(" ");
+      if (!o.colors?.background) c.background = paper;
+      if (!o.colors?.accent) c.accent = trim;
+    }
+  }
   if (o.background === "transparent") f.background = "transparent";
   else if (o.background !== undefined) {
     check(/^#?[a-f0-9]{6}$/i.test(o.background), "background");
@@ -414,7 +438,10 @@ export function parse(s: string): Resolved {
     o &&
       typeof o === "object" &&
       !Array.isArray(o) &&
-      (o.version === 1 || o.version === 2 || o.version === 3),
+      (o.version === 1 ||
+        o.version === 2 ||
+        o.version === 3 ||
+        o.version === 4),
     "configuration",
   );
   return resolve(o as Options);

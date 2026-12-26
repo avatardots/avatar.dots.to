@@ -4,6 +4,16 @@ Draw a portrait from a seed, change just the eyebrows, or lock your favorite hai
 
 [Open the studio](https://avatar.dots.to/) · [Try four live examples](https://github.com/avatardots) · [Read the Alive guide](docs/alive.md)
 
+## Art 4 · Alive 4 · Developer 1
+
+![Nine same-seed comparisons across seven human styles, with Art 3 on the left and Art 4 on the right](docs/art-4.png)
+
+Use **Drawing version** beside the style picker to compare the same human portrait. Art 4 adds shaped hair highlights and cuts, cheek and eye detail, stitched clothing, lens reflections and coordinated colors for new seeds. Switching versions keeps your selected colors. Run `node test/art4.mjs` after building to regenerate the comparison.
+
+Open **Alive → Voice** to animate speech from a local clip. Use **Sequence** to select a numbered time segment and edit its delay, duration and strength. Gray shows the wait before a gesture. The SDK can also follow an element, interpolate moods and play timed mouth shapes across all four collections.
+
+[Open the developer playground](https://avatar.dots.to/developers.html) · [Install the six local packages](docs/developers.md) · [Speech and timing](docs/developers.md#speech)
+
 ## Collections 1.0
 
 ![Blue, Plum, Coco and Nova as humans, critters, bots and blobs](docs/collections.png)
@@ -48,7 +58,7 @@ Try **Alive → Reactions** to send the same app event to different characters. 
 
 ![Two seeds in Pop, Ink, Dots, Sketch, Soft, Retro and Pixel](docs/styles-3.png)
 
-The studio opens in **Ink**. Change the style below the palette to redraw the same character. Try the **Art 3** button next to the style picker to compare with Art 2. Undo restores the previous edit.
+The studio opens in **Ink**. Change the style below the palette to redraw the same character. Use the drawing version menu to compare Art 3 and Art 2 on classic styles. Undo restores the previous edit.
 
 | Style | Drawing |
 | --- | --- |
@@ -64,7 +74,7 @@ The studio opens in **Ink**. Change the style below the palette to redraw the sa
 
 ![Six pairs drawn with v2 on the left and v3 on the right](docs/art-3.png)
 
-**Versioning.** The studio starts new portraits at version 3. Saved configurations keep their drawing version. Unversioned SDK, web component and HTTP requests for Pop, Ink and Dots continue to use version 2. For the original seed-only portraits, specify version 1. The four additional styles require version 3 and select it automatically when omitted.
+**Versioning.** The studio starts new human portraits at version 4. Saved configurations keep their drawing version. Unversioned SDK, web component and HTTP requests for Pop, Ink and Dots continue to use version 2. For the original seed-only portraits, specify version 1. The four additional styles support versions 3 and 4 and select version 3 automatically when omitted.
 
 Use `generateAvatar({ ...parse(saved), version: 3 })` to redraw saved parts without rerolling. For HTTP use [a versioned example](https://avatar.dots.to/api/avatar.svg?version=3&style=ink&seed=gallery27). In a shared or copied configuration, styling and motion options are separate.
 
@@ -114,7 +124,7 @@ Use a unique `id` beginning with a letter for each inline instance in one docume
 - `catalog` lists the IDs by category. `metadata` lists drawing anchors, layers and dependencies. Use `features` to replace individual choices. Expressions include happy, surprised, relaxed, curious and wink. Explicit features take precedence.
 - `palettes` exposes color roles. Supply six hex digits with an optional leading hash. Use `background: 'transparent'` or a solid hex color to override a generated backdrop. Select background artwork under `features.background`.
 - Supported shapes are square, circle and rounded. Sizes range from 16 to 2048 pixels. The vertical offset is an integer from −5 to 5. Animation defaults to off in the library and follows reduced motion when enabled.
-- All versions hash each category separately and select from ordered pools. Versions 2 and 3 favor readable expressions and simpler Ink backgrounds. Explicit selections take precedence. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Each serialized configuration records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
+- All versions hash each category separately and select from ordered pools. Versions 2 through 4 favor readable expressions and simpler Ink backgrounds. Explicit selections take precedence. Keep those pools and drawings stable for existing identities. Introduce a new version with its own pools before expanding them. Each serialized configuration records the choices and palette independently of seed selection. Rendering size, ID and motion are presentation options.
 - Hidden features keep their selections where possible. Closed eyes conceal pupils, closed mouths conceal teeth, hats adapt the hairline, and transparent backgrounds disable patterns. An explicit pattern replaces a generated transparent backdrop with a solid base. An explicit headphone accessory takes precedence over generated headwear. If both conflicting parts are explicit, transparency or headwear wins. Distinct configurations can look identical. No total count is inferred by multiplying the catalog sizes.
 
 ## HTTP images

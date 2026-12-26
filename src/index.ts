@@ -69,7 +69,8 @@ function draw(o: Options, rigged: boolean) {
   check(Number.isInteger(size) && size >= 16 && size <= 2048, "size");
   check(/^[A-Za-z][A-Za-z0-9_-]{0,60}$/.test(id), "id");
   const modern = version >= 2,
-    art = version === 3,
+    art = version >= 3,
+    fourth = version === 4,
     sketch = style === "sketch",
     soft = style === "soft",
     retro = style === "retro",
@@ -488,6 +489,10 @@ function draw(o: Options, rigged: boolean) {
       const iris =
         e(0, 0, retro ? 9 : 7, retro ? 11 : 9, "#" + c.iris) +
         e(0, 0, retro ? 8 : soft ? 5 : 5.6, retro ? 10 : 7, K) +
+        (fourth
+          ? shadow(p("M-6 2Q0 10 6 2Q4 10 0 9Q-5 9 -6 2", white), 0.46) +
+            dot(-2.7, -3.6, 1.8, white)
+          : "") +
         (art
           ? retro
             ? p("M0 0L-9 -2L-5 -7Z", white)
@@ -513,7 +518,10 @@ function draw(o: Options, rigged: boolean) {
         (art && !ink && [0, 1, 7, 8, 11, 19].includes(q)
           ? line("M-11 -4Q0 -15 11 -4", soft ? 1.5 : 2.4)
           : "") +
-        line(lid, retro ? 4 : 3)
+        (fourth && [2, 13, 24].includes(q) && !retro
+          ? p("M-11 -2Q-4 -14 10 -4Q-4 -10 -11 -2", K)
+          : "") +
+        line(lid, retro ? 4 : fourth ? 2.45 : 3)
       );
     }
     if (dots) return gaze(e(0, 0, 4 + (q % 3), 6 + (q % 5), K));
@@ -710,10 +718,16 @@ function draw(o: Options, rigged: boolean) {
     120,
     158 + offset,
     scale(
-      modern ? 0.88 : 1,
+      fourth ? 0.98 : modern ? 0.88 : 1,
       (modern ? 0.82 : 1) * (h < 62 ? 0.76 : 1),
       open
-        ? p(d, K, 3) + clip("mouth", e(2, 12, 11, 6, pink) + teeth)
+        ? p(d, K, 3) +
+            clip(
+              "mouth",
+              e(2, 12, 11, 6, pink) +
+                (fourth ? shadow(e(0, 8, 4, 1, white), 0.6) : "") +
+                teeth,
+            )
         : p(d, [8, 14, 22].includes(m) ? K : "none", 2.8),
     ),
   );
@@ -827,6 +841,15 @@ function draw(o: Options, rigged: boolean) {
               (gap - 4) / 22,
               modern ? 0.83 : 1,
               frame +
+                (fourth && [0, 1, 2, 3, 4, 5, 8, 14, 15, 16, 18, 19].includes(g)
+                  ? shadow(
+                      p(
+                        "M-15 -4L-9 -11H-5L-14 -1ZM-12 0L-3 -10H-1L-11 2Z",
+                        white,
+                      ),
+                      g === 19 ? 0.64 : 0.42,
+                    )
+                  : "") +
                 (modern
                   ? line(`M-21 -4L${((gap - w - 2) * 22) / (gap - 4)} -1`, 2.5)
                   : line("M-21 -4L-34 -8", 3)),
@@ -983,7 +1006,45 @@ function draw(o: Options, rigged: boolean) {
     "",
   ][r];
   const curly = [0, 4, 12, 16, 18, 21, 22, 29, 41, 42].includes(r);
-  const fringe = pixel ? stairs(fringes[f.hair]) : fringes[f.hair];
+  const lock = fringes[f.hair];
+  const couture: Record<string, string> = {
+    bob: "M49 129C35 62 56 26 101 29C149 8 199 44 192 119L199 136Q185 130 177 113L168 94L163 97L153 77L154 96Q139 100 117 96L111 85L110 96L82 91L81 79L76 93L65 95Q63 115 45 140Z",
+    crop: "M59 122Q46 99 53 73L42 78Q45 57 77 48L64 45Q88 29 112 39Q147 16 179 41L165 42Q197 51 185 82L192 79L181 122L171 89L156 72Q155 85 134 87L141 77Q118 89 92 77L96 83L71 80Z",
+    fringe:
+      "M59 123Q41 90 61 54Q76 25 120 29C165 15 205 72 181 123L169 91Q157 99 134 96L127 78L128 96Q105 100 86 90L82 80L80 93L68 95Z",
+    ponytail:
+      "M59 122Q32 61 80 38Q104 22 143 34Q189 39 186 94L181 122L170 88Q148 66 137 62Q122 84 89 88Q105 77 107 70Q81 85 68 85L62 121Z",
+    bun: "M59 123C35 70 70 31 109 33Q147 17 176 55Q196 77 181 123L170 93Q149 79 136 62Q116 92 69 88L64 116Z",
+  };
+  const fringe = pixel
+    ? stairs(lock)
+    : fourth
+      ? (couture[f.hair] ?? lock)
+      : lock;
+  // A small group of loose hairs follows the temple or crown of the cut.
+  const loose =
+    !fourth ||
+    !lock ||
+    coveredByCap() ||
+    pixel ||
+    (!curly && ![2, 3, 6, 11, 14, 20, 24, 32, 36, 45, 46].includes(r))
+      ? ""
+      : curly
+        ? pair(
+            p(
+              "M62 65C39 51 35 82 48 78C59 74 47 62 44 71C51 68 51 77 45 75C37 72 46 55 60 71Z",
+              H,
+              1,
+            ),
+          )
+        : [3, 6, 14, 24, 32, 36, 45, 46].includes(r)
+          ? p("M87 54Q104 10 160 23Q113 23 98 57Z", H, 1.2)
+          : p(
+              "M98 49Q114 25 101 17Q117 19 115 38Q120 18 143 24Q128 26 121 46Z",
+              H,
+              1.4,
+            );
+
   if (art && fringe) define("fringe", p(fringe, K));
   const grain = sketch
     ? shadow(
@@ -1014,7 +1075,28 @@ function draw(o: Options, rigged: boolean) {
     return hat < 20 && ![5, 6, 7, 12, 13, 19].includes(hat);
   }
   const crown = modern
-    ? hair(fringe) +
+    ? loose +
+      hair(fringe) +
+      (fourth && fringe && !pixel
+        ? clip(
+            "fringe",
+            shadow(
+              curly
+                ? seq(13, (n) =>
+                    at(
+                      48 + n * 12,
+                      72 - 29 * Math.sin(n * 0.26) + (n % 3) * 5,
+                      p("M-7 6C-11 -7 5 -11 8 -1C0 -9 -6 -2 -7 6Z", white),
+                    ),
+                  )
+                : p(
+                    "M39 109Q56 25 121 31Q66 39 39 109M44 120Q74 37 108 45Q69 51 44 120M130 24Q186 25 196 103Q172 41 130 24M144 40Q174 49 177 81Q161 48 144 40",
+                    white,
+                  ),
+              mono ? 0.34 : 0.24,
+            ),
+          )
+        : "") +
       texture +
       (!pixel && (!art || !curly) && reflections[f.hair]
         ? `<g opacity="${ink ? 0.88 : 0.48}">${p(reflections[f.hair], white)}</g>`
@@ -1180,7 +1262,12 @@ function draw(o: Options, rigged: boolean) {
     `<g stroke="${white}">${line(d, width)}</g>`;
   const headphones =
     line("M44 121C28 4 212 4 196 121", 9) +
-    pair(rect(37, 103, 23, 48, 9, A, 3) + rect(34, 112, 11, 30, 5, T, 3));
+    (fourth ? clothingLine("M46 96C53 17 187 17 194 96", 1.3) : "") +
+    pair(
+      rect(37, 103, 23, 48, 9, A, 3) +
+        rect(34, 112, 11, 30, 5, T, 3) +
+        (fourth ? clothingLine("M39 118v13M48 109h4", 1.7) : ""),
+    );
   const capart = (d: string) => p(d, A, 3);
   const hatArt = [
     rect(51, 26, 138, 68, 33, A, 3) +
@@ -1370,7 +1457,42 @@ function draw(o: Options, rigged: boolean) {
       0.16,
     ),
   );
+  const stitching =
+    fourth &&
+    ["crew", "sweater", "hoodie", "polo", "jacket"].includes(f.shirt) &&
+    !pixel
+      ? clip(
+          "shirt",
+          shadow(
+            pair(
+              clothingLine("M54 217Q66 223 65 240M58 215Q70 220 70 240", 1.4),
+            ),
+            0.64,
+          ),
+        )
+      : "";
   const wardrobe =
+    stitching +
+    (fourth
+      ? clip(
+          "shirt",
+          pixel
+            ? shadow(pair(rect(48, 221, 13, 20, 0, white)), 0.23)
+            : shadow(
+                pair(
+                  p(
+                    "M28 247Q44 202 88 199Q58 210 51 243ZM62 244Q69 222 62 213Q77 227 74 244Z",
+                    white,
+                  ),
+                ),
+                0.22,
+              ) +
+                shadow(
+                  pair(p("M87 186Q115 216 120 222V209L100 187Z", K)),
+                  0.19,
+                ),
+        )
+      : "") +
     (art ? folds : "") +
     seams +
     (art && Object.hasOwn(tailored, f.shirt)
@@ -1468,6 +1590,54 @@ function draw(o: Options, rigged: boolean) {
     temples +
     head +
     shading +
+    (fourth
+      ? clip(
+          "head",
+          pixel
+            ? shadow(
+                pair(rect(120 - gap - 13, eyeY + 14, 11, 5, 0, pink)),
+                0.45,
+              )
+            : shadow(
+                pair(
+                  at(
+                    120 - gap - 8,
+                    eyeY + 16,
+                    p(
+                      "M-14 3Q-9 -6 10 -3Q17 2 6 5Q-10 9 -14 3Z",
+                      mono ? K : "#ed5363",
+                    ),
+                  ),
+                ),
+                mono ? 0.065 : 0.23,
+              ) +
+                shadow(
+                  at(
+                    120,
+                    121,
+                    p(
+                      `M-${w} 10Q-${w - 3} 56 12 ${h}Q-${w} ${h + 7} -${w} 10Z`,
+                      mono ? K : "#732941",
+                    ),
+                  ),
+                  0.14,
+                ) +
+                shadow(
+                  pair(
+                    at(
+                      120 - gap - 8,
+                      eyeY + 15,
+                      p("M-9 3L-4 -2L-7 3ZM-4 3L1 -2L-2 3Z", mono ? K : white),
+                    ),
+                  ),
+                  0.56,
+                ) +
+                shadow(
+                  at(120, 158 + offset, p("M-8 12Q1 15 8 11Q2 18 -8 12", K)),
+                  0.24,
+                ),
+        )
+      : "") +
     (art && soft
       ? clip(
           "head",
@@ -1497,7 +1667,7 @@ function draw(o: Options, rigged: boolean) {
   // Rear hair and anything anchored to the ears must follow the same lift.
   const headLayer = (art: string) =>
     group(
-      version === 3
+      version >= 3
         ? `translate(120 116) scale(${soft ? 0.96 : retro ? 0.94 : 0.9} ${Math.min(0.95, 65 / h)}) translate(-120 -121)`
         : "translate(120 112) scale(.8 .92) translate(-120 -121)",
       art,

@@ -103,11 +103,20 @@ export function registerAvatar() {
       play(motion: Motion, params?: Omit<Cue, "motion">) {
         this.player?.play(motion, params);
       }
-      setMood(mood: Mood, params?: { duration?: number }) {
+      setMood(mood: Mood, params?: { duration?: number; transition?: number }) {
         this.player?.setMood(mood, params);
       }
-      lookAt(x: number, y: number) {
-        this.player?.lookAt(x, y);
+      speak(...args: Parameters<AvatarController["speak"]>) {
+        return this.player?.speak(...args);
+      }
+      stopSpeaking() {
+        this.player?.stopSpeaking();
+      }
+      center() {
+        this.player?.center();
+      }
+      lookAt(...args: Parameters<AvatarController["lookAt"]>) {
+        this.player?.lookAt(...args);
       }
       sequence(items: readonly Step[], options?: SequenceOptions) {
         this.player?.sequence(items, options);

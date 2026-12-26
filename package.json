@@ -5,10 +5,12 @@
   "exports": {
     ".": "./dist/index.js",
     "./react": "./dist/react.js",
-    "./loop":"./dist/loop.js",
+    "./loop": "./dist/loop.js",
     "./alive": "./dist/alive.js",
     "./alive-react": "./dist/alive-react.js",
-    "./element": "./dist/element.js"
+    "./element": "./dist/element.js",
+    "./vue": "./dist/vue.js",
+    "./svelte": "./dist/svelte.js"
   },
   "types": "./dist/index.d.ts",
   "files": [
@@ -22,7 +24,8 @@
     "visual": "node test/browser.mjs",
     "sheets": "node test/sheets.mjs",
     "lint": "prettier --check src web test *.mjs index.html",
-    "format": "prettier --write src web test *.mjs index.html"
+    "format": "prettier --write src web test *.mjs index.html",
+    "packages": "npm run build && node packages.mjs"
   },
   "peerDependencies": {
     "react": ">=18"
@@ -44,7 +47,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
+    "svelte": "^5.63.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vue": "^3.5.48"
   }
 }
