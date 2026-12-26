@@ -1,3 +1,5 @@
+import { analyzeSpeech, speechTrack, type Viseme } from "./speech.js";
+export { speechTrack, type Viseme } from "./speech.js";
 import { timeline, type SequenceOptions, type Step } from "./timeline.js";
 export * from "./timeline.js";
 import { generateRig, type Options, check } from "./index.js";
@@ -76,6 +78,18 @@ export function createAvatar(
   let actions: Playing[] = [];
   let gaze: { x: number; y: number } | undefined;
   let temporary: { mood: Mood; until: number } | undefined;
+  let fade: { from: typeof rest; start: number; duration: number } | undefined;
+  function moodFrame() {
+    const next = { ...rest, ...moodPoses[temporary?.mood ?? settings.mood] };
+    if (fade) {
+      const t = Math.min(1, (elapsed - fade.start) / fade.duration);
+      const ease = t * t * (3 - 2 * t);
+      for (const key of keys)
+        next[key] = fade.from[key] + (next[key] - fade.from[key]) * ease;
+      if (t === 1) fade = undefined;
+    }
+    return next;
+  }
   let driven: Partial<Pose> = {};
   // A tracker or future speech adapter can own only the channels it supplies.
   // Empty input releases all channels back to normal behavior.
@@ -143,7 +157,36 @@ export function createAvatar(
     track = next;
     origin = time;
   }
+  let focusTarget: Element | undefined;
+  let analysis: AbortController | undefined;
+  let voice: (() => Partial<Pose>) | undefined;
+  function stopSpeaking() {
+    analysis?.abort();
+    analysis = undefined;
+    voice = undefined;
+  }
+  async function speak(audio: HTMLMediaElement, cues?: readonly Viseme[]) {
+    check(!signal.aborted, "destroyed");
+    stopSpeaking();
+    const job = (analysis = new AbortController());
+    const url = audio.src || audio.currentSrc;
+    check(cues || url, "speech source");
+    try {
+      const sample = cues
+        ? speechTrack(cues)
+        : await analyzeSpeech(url, job.signal);
+      if (job.signal.aborted) return;
+      voice = () =>
+        audio.paused || audio.ended || url !== (audio.src || audio.currentSrc)
+          ? {}
+          : sample(audio.currentTime);
+    } catch (error) {
+      if (!job.signal.aborted) throw error;
+    }
+  }
   function stop() {
+    stopSpeaking();
+
     actions = [];
     track = timeline([]);
     schedule();
@@ -176,6 +219,7 @@ export function createAvatar(
       motions.includes("look-around") &&
       !busy() &&
       !gaze &&
+      !focusTarget?.isConnected &&
       time >= nextGlance
     ) {
       // A quick glance, then a return to the viewer. Shy eyes tend down.
@@ -232,10 +276,7 @@ export function createAvatar(
       nextGlance = time + delay(2300);
     }
     automate();
-    const pose: typeof rest = {
-      ...rest,
-      ...moodPoses[temporary?.mood ?? settings.mood],
-    };
+    const pose = moodFrame();
     if (settings.motions.includes("breathe")) {
       const phase = (time * Math.PI) / (2100 * pace());
       const breath = (1 - Math.cos(phase)) * 0.5;
@@ -253,7 +294,18 @@ export function createAvatar(
       pose.leftBrow += 0.17 * Math.abs(drift.x);
       pose.rightBrow -= 0.09 * Math.abs(drift.x);
     }
-    if (gaze) Object.assign(pose, gaze);
+    if (focusTarget?.isConnected) {
+      const a = svg.getBoundingClientRect(),
+        b = focusTarget.getBoundingClientRect();
+      pose.x = clamp(
+        (b.left + b.width / 2 - a.left - a.width / 2) /
+          Math.max(1, a.width * 0.65),
+      );
+      pose.y = clamp(
+        (b.top + b.height / 2 - a.top - a.height / 2) /
+          Math.max(1, a.height * 0.65),
+      );
+    } else if (gaze) Object.assign(pose, gaze);
     // Explicit calls overlay the sequence. Ease each affected channel back
     // into the mood that is playing underneath, including during interruption.
     function blend(action: Required<Cue>, phase: number, automatic = false) {
@@ -265,7 +317,12 @@ export function createAvatar(
       if ("smile" in values) values.pucker ??= 0;
       const mix = action.intensity * Math.min(1, phase * 9, (1 - phase) * 9);
       for (const key of keys) {
-        if (automatic && gaze && (key === "x" || key === "y")) continue;
+        if (
+          automatic &&
+          (gaze || focusTarget?.isConnected) &&
+          (key === "x" || key === "y")
+        )
+          continue;
         const value = values[key];
         // An automatic blink may close a relaxed eyelid further, never reopen it.
         if (
@@ -285,6 +342,7 @@ export function createAvatar(
     }
     // Secondary motion trails the head during acceleration and settles
     // independently. Small displacements keep the hairline and ears attached.
+    if (voice) Object.assign(pose, voice());
     Object.assign(pose, driven);
     pose.sway =
       driven.sway ??
@@ -327,6 +385,7 @@ export function createAvatar(
       paint(rest);
       stop();
       releasePointer = 0;
+      fade = undefined;
       temporary = gaze = undefined;
       activity();
     } else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
@@ -356,7 +415,10 @@ export function createAvatar(
       gaze = undefined;
       releasePointer = 0;
     }
-    if (change.mood) temporary = undefined;
+    if (change.mood) {
+      temporary = undefined;
+      fade = undefined;
+    }
     // A site may update mood every frame. That is not user activity.
     if (
       previous.frequency !== next.frequency ||
@@ -371,7 +433,12 @@ export function createAvatar(
     )
       activity();
   }
-  function setMood(mood: Mood, options: { duration?: number } = {}) {
+  function setMood(
+    mood: Mood,
+    options: { duration?: number; transition?: number } = {},
+  ) {
+    const duration = bounded(options.transition ?? 0, 0, 60000, "transition");
+    const from = moodFrame();
     check(moods.includes(mood), "mood");
     if (options.duration !== undefined)
       temporary = {
@@ -379,6 +446,7 @@ export function createAvatar(
         until: elapsed + bounded(options.duration, 1, 3600000, "duration"),
       };
     else configure({ mood });
+    fade = duration ? { from, start: elapsed, duration } : undefined;
   }
   function activity() {
     lastActivity = elapsed;
@@ -481,18 +549,50 @@ export function createAvatar(
     setPersonality(personality: Personality) {
       configure({ personality });
     },
-    lookAt(x: number, y: number) {
-      gaze = { x: bounded(x, -1, 1, "x"), y: bounded(y, -1, 1, "y") };
+    speak,
+    stopSpeaking,
+    listen() {
+      setMood("listening");
+    },
+    think() {
+      play("think");
+    },
+    celebrate() {
+      play("celebrate");
+    },
+    lookAt(...args: [number, number] | [string | Element]) {
+      const [x, y] = args;
+      if (typeof x !== "number") {
+        const target =
+          typeof x === "string" ? svg.ownerDocument.querySelector(x) : x;
+        const elementType = svg.ownerDocument.defaultView?.Element;
+        check(
+          elementType &&
+            target instanceof elementType &&
+            target.ownerDocument === svg.ownerDocument,
+          "look target",
+        );
+        focusTarget = target;
+        gaze = undefined;
+        releasePointer = 0;
+        return;
+      }
+      focusTarget = undefined;
+
+      gaze = { x: bounded(x, -1, 1, "x"), y: bounded(y!, -1, 1, "y") };
       releasePointer = 0;
     },
     center() {
+      focusTarget = undefined;
       releasePointer = 0;
       gaze = undefined;
     },
     reset() {
+      focusTarget = undefined;
       driven = {};
       stop();
       releasePointer = 0;
+      fade = undefined;
       gaze = temporary = undefined;
       current = { ...rest };
       paint(rest);
@@ -507,6 +607,7 @@ export function createAvatar(
       sync();
     },
     destroy() {
+      focusTarget = undefined;
       stop();
       events.abort();
       observer?.disconnect();

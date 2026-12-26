@@ -164,7 +164,7 @@ const tones: Partial<Record<Part, Color>> = {
   extra: "accent",
 };
 const initial = resolve({
-  version: 3,
+  version: 4,
   seed: "Pepper",
   style: "ink",
   shape: "rounded",
@@ -242,7 +242,7 @@ function selectCollection(key: Collection) {
       : resolve({
           collection: key,
           seed,
-          version: saved?.version ?? 3,
+          version: saved?.version ?? (key === "humans" ? 4 : 3),
           // Introduce each collection in color from the untouched Pepper example.
           style:
             saved?.style ??
@@ -651,7 +651,7 @@ ${note ? `<small class="style-note">${note}</small>` : ""}
 <div class="grid">${vals.map((v, n) => `<button data-a="set:${v}" title="${title(v)}" aria-label="${title(v)}" aria-pressed="${cur === v}">${thumbnail(v, n)}${cur === v ? "<i>" + icon(Check) + "</i>" : ""}</button>`).join("")}</div>
 <div class="between colors"><select data-a="palette" aria-label="Palette">${activeColors.map((k) => `<option value="${k}" ${tone === k ? "selected" : ""}>${colorName(k)}</option>`).join("")}</select>${btn("lockColor", colorLocks.has(tone) ? "Unlock color" : "Lock color", colorLocks.has(tone) ? Lock : LockOpen, colorLocks.has(tone))}</div>
 <div class="swatches">${swatches.map((v) => `<button data-a="color:${v}" aria-label="${tone} #${v}" aria-pressed="${state.colors[tone] === v}" style="background:#${v}"></button>`).join("")}<label title="Custom color">${icon(Plus)}<input data-a="custom" type="color" aria-label="Custom color" value="#${state.colors[tone]}"></label></div>
-<div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${family.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${!companion && classicStyle(state.style) ? `<button data-a="edition" title="Switch drawing version" aria-label="Switch from Art ${state.version} to Art ${state.version === 3 ? 2 : 3}">Art ${state.version}</button>` : ""}</div>
+<div class="between settings"><div class="row editions"><select data-a="family" aria-label="Illustration style" id="family">${family.map((s) => `<option ${state.style === s ? "selected" : ""} value="${s}">${title(s)} style</option>`).join("")}</select>${!companion ? `<select data-a="artVersion" aria-label="Drawing version">${(classicStyle(state.style) ? [1, 2, 3, 4] : [3, 4]).map((v) => `<option value="${v}" ${v === state.version ? "selected" : ""}>Art ${v}</option>`).join("")}</select>` : ""}</div>
 <div class="row">${btn("position", "Adjust face position", SlidersHorizontal)}${shapes.map((k, n) => btn("shape:" + k, title(k) + " crop", [Square, Circle, SquareRoundCorner][n], state.shape === k)).join("")}</div></div>`;
   $(".grid").scrollTop = y;
   refocus(focused);
@@ -747,7 +747,8 @@ dialog.addEventListener("change", (e) => {
     filter.style = compatibleStyle(filter.style);
   }
   filter.version =
-    filter.collection === "humans" && classicStyle(filter.style)
+    filter.collection === "humans" &&
+    (state.version >= 3 || classicStyle(filter.style))
       ? state.version
       : 3;
   // Keep the same 16 seeds while comparing collections and behaviors.
@@ -899,7 +900,7 @@ document.addEventListener("click", async (event) => {
         "Developers",
         '<button data-a="embed">Copy interactive HTML embed ↗</button><p>Recreate this portrait with the TypeScript library.</p><pre tabindex="0"></pre><button data-a="copycode">' +
           icon(Copy) +
-          'Copy example</button><p><a href="/api/avatar.svg?config=' +
+          'Copy example</button><p><a href="/developers.html" target="_blank">Developer playground ↗</a></p><p><a href="/api/avatar.svg?config=' +
           encodeURIComponent(serialize(state)) +
           '" target="_blank">Open SVG endpoint ↗</a></p><a href="https://github.com/avatardots/avatar.dots.to#readme" target="_blank">Read documentation ↗</a>',
       );
@@ -952,9 +953,7 @@ document.addEventListener("click", async (event) => {
           { duration: 245 },
         );
       break;
-    case "edition":
-      commit({ ...state, version: state.version === 3 ? 2 : 3 });
-      break;
+
     case "apply":
       randomize($<HTMLInputElement>("#seedbar input").value);
       break;
@@ -963,7 +962,7 @@ document.addEventListener("click", async (event) => {
       commit(
         resolve({
           collection: current(),
-          version: 3,
+          version: state.collection ? 3 : 4,
           seed: v,
           shape: state.shape,
           style: state.collection ? "pop" : demo[v],
@@ -1068,10 +1067,12 @@ document.addEventListener("change", (e) => {
       ...state,
       colors: { ...state.colors, [tone]: el.value.slice(1) },
     });
+  if (el.dataset.a === "artVersion")
+    commit({ ...state, version: Number(el.value) as Config["version"] });
   if (el.id === "family")
     commit({
       ...state,
-      version: classicStyle(el.value) ? state.version : 3,
+      version: state.version >= 3 || classicStyle(el.value) ? state.version : 3,
       style: el.value as Config["style"],
     });
   if (el.getAttribute("aria-label") === "Palette") {
@@ -1094,14 +1095,14 @@ function inspiration() {
     )
       .map(
         (s, n) =>
-          `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ version: 3, seed: s, collection: state.collection, style: state.collection ? "pop" : demo[s], id: "demo" + n })}</button>`,
+          `<button data-a="demo:${s}" aria-label="Try portrait ${n + 1}">${svg({ version: state.collection ? 3 : 4, seed: s, collection: state.collection, style: state.collection ? "pop" : demo[s], id: "demo" + n })}</button>`,
       )
       .join("")}</div>`;
 }
 $("#collections").innerHTML = collections
   .map(
     (key, i) =>
-      `<button data-a="collection:${key}" aria-label="${title(key)}">${generateLoop({ collection: key, id: "range" + i, version: 3, seed: ["gallery10", "Look0", "Look0", "Look3"][i], features: { background: "transparent", foreground: "none", ...(i === 1 ? { species: "fox" } : i === 2 ? { body: "rounded-square" } : i === 3 ? { body: "star", accessory: "none", eyes: "oval" } : {}) }, size: 54 })}<span>${title(key)}</span></button>`,
+      `<button data-a="collection:${key}" aria-label="${title(key)}">${generateLoop({ collection: key, id: "range" + i, version: key === "humans" ? 4 : 3, seed: ["gallery10", "Look0", "Look0", "Look3"][i], features: { background: "transparent", foreground: "none", ...(i === 1 ? { species: "fox" } : i === 2 ? { body: "rounded-square" } : i === 3 ? { body: "star", accessory: "none", eyes: "oval" } : {}) }, size: 54 })}<span>${title(key)}</span></button>`,
   )
   .join("");
 inspiration();

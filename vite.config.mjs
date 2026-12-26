@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { api } from "./api.mjs";
 export default {
-  build: { outDir: "site" },
+  build: {
+    outDir: "site",
+    rollupOptions: { input: ["index.html", "developers.html"] },
+  },
   plugins: [
     {
       name: "avatars",

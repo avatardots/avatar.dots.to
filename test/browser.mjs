@@ -1,3 +1,4 @@
+import { testV4 } from "./v4-browser.mjs";
 import { testInteractions } from "./interaction-browser.mjs";
 import { testCollections } from "./collections-browser.mjs";
 import { testAlive } from "./alive-browser.mjs";
@@ -75,9 +76,9 @@ try {
   await page.keyboard.press("Escape");
   await click("motion");
   const start = await image();
-  await click("edition");
+  await page.locator("[data-a=artVersion]").selectOption("2");
   assert.notEqual(await image(), start);
-  await click("edition");
+  await page.locator("[data-a=artVersion]").selectOption("4");
   assert.equal(await image(), start);
   for (const family of ["sketch", "retro", "soft", "pixel", "ink"]) {
     await page.locator("#family").selectOption(family);
@@ -295,6 +296,7 @@ try {
   await testAlive(browser, origin);
   await testCollections(browser, origin);
   await testInteractions(browser, origin);
+  await testV4(browser, origin);
 } finally {
   server.close();
   await browser.close();

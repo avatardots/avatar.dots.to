@@ -1,5 +1,7 @@
 # Alive SDK
 
+[Alive 4 speech, element tracking and timed mood changes](developers.md) · [Interactive examples](https://avatar.dots.to/developers.html)
+
 Use **Alive → Playground** in the studio to audition a mood and a personality. **Autopilot** chooses which actions play on their own and adjusts timing and strength. **Reactions** maps pointer entry, click and inactivity to individual actions. **Sequence** lets you build a one-shot or looping introduction. Choose a preset or add up to eight motions. Select a step to change its position, wait time, duration or strength. Play starts from the beginning. Stop cancels the preview. The time next to Play includes waits and accounts for the speed set in Autopilot. Share links carry these settings too. **Embed avatar** copies HTML for the exact portrait and behavior, including the introduction. Load the script only once per page.
 
 [Compare three synchronized sequences](alive-2.gif)

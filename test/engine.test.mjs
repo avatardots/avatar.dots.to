@@ -325,7 +325,7 @@ test("HTTP SVG, PNG and invalid parameters", async () => {
     for (const q of [
       "size=9000",
       "color.hair=red",
-      "version=4",
+      "version=5",
       "version=2&style=retro",
       "eyes=invalid",
       "config=abc",
